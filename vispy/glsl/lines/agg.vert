@@ -18,9 +18,9 @@ void rotate( in vec2 v, in float alpha, out vec2 result ) {
                    s*v.x + c*v.y );
 }
 
-vec2 transform_vector(vec2 x, vec2 base) {
-    vec4 o = $transform(vec4(base, 0, 1));
-    return ($transform(vec4(base+x, 0, 1)) - o).xy;
+vec2 transform_vector(vec3 x, vec3 base) {
+    vec4 o = $transform(vec4(base, 1.0));
+    return ($transform(vec4(base+x, 1.0)) - o).xy;
 }
 
 
@@ -45,8 +45,9 @@ uniform float closed;
 
 
 // Attributes
-attribute vec2 a_position; // position of each vertex
-attribute vec4 a_tangents; // vector pointing from one vertex to the next
+attribute vec3 a_position; // position of each vertex
+attribute vec3 a_tangent1; // vector pointing from previous vertex
+attribute vec3 a_tangent2; // vector pointing to next vertex
 attribute vec2 a_segment;  // distance along path
 attribute vec2 a_angles;
 attribute vec2 a_texcoord;
@@ -92,15 +93,15 @@ void main()
     v_angles  = a_angles;
 
     // Transform the vectors into document (pixel) space, preserving lengths.
-    vec2 T1 = transform_vector(a_tangents.xy, a_position);  // tangent to previous
-    vec2 T2 = transform_vector(a_tangents.zw, a_position);  // tangent to next
+    vec2 T1 = transform_vector(a_tangent1, a_position);  // tangent to previous
+    vec2 T2 = transform_vector(a_tangent2, a_position);  // tangent to next
 
-    // Each vertex is drawn with the tangents to the previous (xy) and
-    // subsequent (zw) points. We can only compute scale from the segment
+    // Each vertex is drawn with the tangents to the previous and
+    // subsequent points. We can only compute scale from the segment
     // that the vertex belongs to (needed for independent X/Y scaling), so
     // we pick the correct segment here based upon a_texcoord.x.
-    vec2 Td = (a_texcoord.x < 0.0) ? a_tangents.zw : a_tangents.xy;  // data space
-    vec2 Tp = (a_texcoord.x < 0.0) ? T2 : T1;                        // pixel space
+    vec3 Td = (a_texcoord.x < 0.0) ? a_tangent2 : a_tangent1;  // data space
+    vec2 Tp = (a_texcoord.x < 0.0) ? T2 : T1;                  // pixel space
 
     // Ratio from pixel to data space, defaulting to 1.0 for 0-length (repeated) points
     float data_len = length(Td);
@@ -120,7 +121,7 @@ void main()
     // TODO: take care of logical - physical pixel difference here.
     float w = ceil(1.25*v_antialias+v_linewidth)/2.0;
 
-    vec4 doc_pos = $transform(vec4(a_position,0.,1.));
+    vec4 doc_pos = $transform(vec4(a_position, 1.));
     //vec2 position = doc_pos.xy * u_scale;
     vec2 position = doc_pos.xy;
     // At this point, position must be in _doc_ coordinates because the line
@@ -225,7 +226,7 @@ void main()
     // ------------------------------------------------------------------------
     vec2 t;
     //vec2 curr = $transform(vec4(a_position,0.,1.)).xy*u_scale;
-    vec2 curr = $transform(vec4(a_position,0.,1.)).xy;
+    vec2 curr = $transform(vec4(a_position, 1.)).xy;
     if( a_texcoord.x < 0.0 ) {
         vec2 next = curr + t2*(v_segment.y-v_segment.x);
 
