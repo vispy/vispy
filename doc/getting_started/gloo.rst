@@ -70,6 +70,34 @@ Let's go through this code one chunk at a time:
     The above code is also available in the
     :ref:`examples/gloo/start.py <sphx_glr_gallery_gloo_start.py>` script.
 
+Basic Script in Jupyter
+-----------------------
+
+For an inline canvas, set up the ``jupyter_rfb`` backend as described in
+:doc:`../installation`. Select it before creating any VisPy canvases in the
+kernel. If you have already selected a different backend, restart the kernel
+first.
+
+Run the following in a notebook cell. Leave ``canvas`` as the last expression
+so Jupyter displays the widget. The notebook handles the event loop, so omit
+the standalone script's ``app.run()`` call.
+
+.. code-block:: python
+
+    from vispy import app, gloo
+
+    app.use_app('jupyter_rfb')
+    canvas = app.Canvas(keys='interactive')
+
+
+    @canvas.connect
+    def on_draw(event):
+        gloo.set_clear_color((0.2, 0.4, 0.6, 1.0))
+        gloo.clear()
+
+
+    canvas
+
 Basic Script (Alternative)
 --------------------------
 
