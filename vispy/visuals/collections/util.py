@@ -84,6 +84,16 @@ def fetchcode(utype, prefix=""):
 
     Parameters
     ----------
+    utype : dtype
+        Structured dtype whose fields are the per-item uniforms. One
+        ``varying`` is generated per field name.
+    prefix : str, optional
+        String prepended to each generated ``varying`` name.
+
+    Notes
+    -----
+    The generated code declares the following GLSL symbols:
+
     uniforms : sampler2D
         Texture to fetch uniforms from
     uniforms_shape: vec3
