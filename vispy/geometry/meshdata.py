@@ -20,10 +20,10 @@ def _fix_colors(colors):
 
 
 def _ensure_3d(vertices):
-    # 2D vertices lie in the z=0 plane.
+    """Pad (..., 2) vertices with z=0 so they become (..., 3)."""
     if vertices.shape[-1] == 2:
-        zeros = np.zeros(vertices.shape[:-1] + (1,), dtype=vertices.dtype)
-        vertices = np.concatenate((vertices, zeros), axis=-1)
+        pad_width = [(0, 0)] * (vertices.ndim - 1) + [(0, 1)]
+        vertices = np.pad(vertices, pad_width)
     return vertices
 
 
