@@ -11,7 +11,7 @@ fc = util.find_library('fontconfig')
 if fc is None:
     raise ImportError(
         'Fontconfig library not found. Install Fontconfig from your system '
-        'package manager to use VisPy text rendering.'
+        'package manager before importing VisPy.'
     )
 fontconfig = cdll.LoadLibrary(fc)
 
