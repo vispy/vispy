@@ -8,6 +8,10 @@ Package requirements
 The only mandatory requirement for VisPy is the `numpy <http://numpy.org>`_
 package.
 
+On Linux, text rendering also requires the Fontconfig shared library. If it
+is missing, install Fontconfig with your system package manager (for example,
+the ``fontconfig`` package on Debian and Ubuntu).
+
 Backend requirements
 ====================
 
