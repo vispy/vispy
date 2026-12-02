@@ -70,6 +70,32 @@ Let's go through this code one chunk at a time:
     The above code is also available in the
     :ref:`examples/gloo/start.py <sphx_glr_gallery_gloo_start.py>` script.
 
+Basic Script (Alternative)
+--------------------------
+
+Another common way to structure a script like this is to subclass the
+``Canvas`` class and override the necessary methods directly. This can be
+useful if you want to keep all parts of your visualization contained in the
+``Canvas`` object instead of throughout a script. Here is what the above
+"connect style" script would look like as a subclass:
+
+.. code-block:: python
+
+    import sys
+    from vispy import app, gloo
+
+    class MyCanvas(app.Canvas):
+        def on_draw(self, event):
+            gloo.set_clear_color((0.2, 0.4, 0.6, 1.0))
+            gloo.clear()
+
+
+    canvas = MyCanvas(keys='interactive')
+    canvas.show()
+
+    if __name__ == '__main__' and sys.flags.interactive == 0:
+        app.run()
+
 Basic Script in Jupyter
 -----------------------
 
@@ -97,32 +123,6 @@ the standalone script's ``app.run()`` call.
 
 
     canvas
-
-Basic Script (Alternative)
---------------------------
-
-Another common way to structure a script like this is to subclass the
-``Canvas`` class and override the necessary methods directly. This can be
-useful if you want to keep all parts of your visualization contained in the
-``Canvas`` object instead of throughout a script. Here is what the above
-"connect style" script would look like as a subclass:
-
-.. code-block:: python
-
-    import sys
-    from vispy import app, gloo
-
-    class MyCanvas(app.Canvas):
-        def on_draw(self, event):
-            gloo.set_clear_color((0.2, 0.4, 0.6, 1.0))
-            gloo.clear()
-
-
-    canvas = MyCanvas(keys='interactive')
-    canvas.show()
-
-    if __name__ == '__main__' and sys.flags.interactive == 0:
-        app.run()
 
 Create an OpenGL Program
 ------------------------
