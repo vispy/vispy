@@ -20,7 +20,8 @@ void rotate( in vec2 v, in float alpha, out vec2 result ) {
 
 vec2 transform_vector(vec3 x, vec3 base) {
     vec4 o = $transform(vec4(base, 1.0));
-    return ($transform(vec4(base+x, 1.0)) - o).xy;
+    vec4 p = $transform(vec4(base + x, 1.0));
+    return (p.xy / p.w) - (o.xy / o.w);
 }
 
 
@@ -122,6 +123,7 @@ void main()
     float w = ceil(1.25*v_antialias+v_linewidth)/2.0;
 
     vec4 doc_pos = $transform(vec4(a_position, 1.));
+    doc_pos /= doc_pos.w;
     //vec2 position = doc_pos.xy * u_scale;
     vec2 position = doc_pos.xy;
     // At this point, position must be in _doc_ coordinates because the line
@@ -226,7 +228,8 @@ void main()
     // ------------------------------------------------------------------------
     vec2 t;
     //vec2 curr = $transform(vec4(a_position,0.,1.)).xy*u_scale;
-    vec2 curr = $transform(vec4(a_position, 1.)).xy;
+    vec4 curr_h = $transform(vec4(a_position, 1.));
+    vec2 curr = curr_h.xy / curr_h.w;
     if( a_texcoord.x < 0.0 ) {
         vec2 next = curr + t2*(v_segment.y-v_segment.x);
 
