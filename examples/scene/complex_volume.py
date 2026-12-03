@@ -12,6 +12,11 @@ Complex Volume Rendering
 Demonstrates rendering a volume with complex data, where the color is computed
 from the raw data based on various complex modes.
 
+In the 'phase' and 'phase_magnitude' modes, samples are selected by magnitude
+(e.g. 'mip' shows the phase of the strongest voxel along each ray), and the
+phase is mapped onto a cyclic colormap. 'phase_magnitude' also uses the
+magnitude as opacity.
+
 Controls:
 
 * 1  - toggle between volume rendering methods
@@ -21,6 +26,7 @@ Controls:
 from itertools import cycle
 import numpy as np
 from vispy import app, scene
+from vispy.visuals._complex import PHASE_CMAP, PHASE_MODES
 
 def complex_ramp(size=256):
     """Returns a complex array where X ramps phase and Y ramps magnitude."""
@@ -41,8 +47,8 @@ volume = scene.visuals.ComplexVolume(vol, parent=view.scene, method='mip', compl
 cam = scene.cameras.ArcballCamera(parent=view.scene, fov=60)
 view.camera = cam
 
-methods = cycle(['attenuated_mip', 'translucent', 'additive', 'average', 'iso', 'mip'])
-complex_modes = cycle(['phase', 'real', 'imaginary', 'magnitude'])
+methods = cycle(['attenuated_mip', 'minip', 'translucent', 'additive', 'average', 'iso', 'mip'])
+complex_modes = cycle(['phase', 'phase_magnitude', 'real', 'imaginary', 'magnitude'])
 
 
 print("Render method: mip")
@@ -57,6 +63,8 @@ def on_key_press(event):
     elif event.text == '2':
         mode = next(complex_modes)
         volume.complex_mode = mode
+        # phase needs a cyclic colormap to avoid a discontinuity at +/- pi
+        volume.cmap = PHASE_CMAP if mode in PHASE_MODES else 'viridis'
         print(f"Complex mode: {mode}")
 
 
