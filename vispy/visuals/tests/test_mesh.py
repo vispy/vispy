@@ -69,6 +69,22 @@ def test_mesh_shading_change_from_none(shading):
 
 @requires_pyopengl()
 @requires_application()
+@pytest.mark.parametrize('shading', ['flat', 'smooth'])
+def test_mesh_shading_2d_vertices(shading):
+    # Regression test for #1861: shading failed for meshes with 2D vertices.
+    size = (45, 40)
+    with TestingCanvas(size=size) as c:
+        v = c.central_widget.add_view(border_width=0)
+        vertices = np.array([(0, 0), (0, 1), (1, 0)], dtype=float)
+        faces = np.array([(0, 1, 2)])
+        mesh = scene.visuals.Mesh(vertices=vertices, faces=faces,
+                                  shading=shading)
+        v.add(mesh)
+        c.render()
+
+
+@requires_pyopengl()
+@requires_application()
 @pytest.mark.parametrize('shading', [None, 'flat', 'smooth'])
 def test_mesh_shading_filter(shading):
     size = (45, 40)
