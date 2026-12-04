@@ -19,6 +19,14 @@ def _fix_colors(colors):
     return colors
 
 
+def _ensure_3d(vertices):
+    """Pad (..., 2) vertices with z=0 so they become (..., 3)."""
+    if vertices.shape[-1] == 2:
+        pad_width = [(0, 0)] * (vertices.ndim - 1) + [(0, 1)]
+        vertices = np.pad(vertices, pad_width)
+    return vertices
+
+
 def _compute_face_normals(vertices):
     if vertices.shape[1:] != (3, 3):
         raise ValueError("Expected (N, 3, 3) array of vertices repeated on"
@@ -347,7 +355,7 @@ class MeshData(object):
             raise ValueError("Invalid indexing mode. Accepts: None, 'faces'")
 
         if self._face_normals is None:
-            vertices = self.get_vertices(indexed='faces')
+            vertices = _ensure_3d(self.get_vertices(indexed='faces'))
             self._face_normals = _compute_face_normals(vertices)
 
         if indexed == 'faces' and self._face_normals_indexed_by_faces is None:
@@ -379,7 +387,7 @@ class MeshData(object):
         if self._vertex_normals is None:
             face_normals = self.get_face_normals()
             faces = self.get_faces()
-            vertices = self.get_vertices()
+            vertices = _ensure_3d(self.get_vertices())
             self._vertex_normals = _compute_vertex_normals(face_normals, faces,
                                                            vertices)
 

@@ -15,6 +15,7 @@ from .visual import Visual
 from .shaders import Function, FunctionChain
 from ..gloo import VertexBuffer
 from ..geometry import MeshData
+from ..geometry.meshdata import _ensure_3d
 from ..color import Color, get_colormap
 from ..color.colormap import CubeHelixColormap
 from ..util.event import Event
@@ -315,8 +316,7 @@ class MeshVisual(Visual):
         v = md.get_vertices(indexed='faces')
         if v is None:
             return False
-        if v.shape[-1] == 2:
-            v = np.concatenate((v, np.zeros((v.shape[:-1] + (1,)))), -1)
+        v = _ensure_3d(v)
         self._vertices.set_data(v, convert=True)
         if md.has_vertex_color():
             colors = md.get_vertex_colors(indexed='faces')

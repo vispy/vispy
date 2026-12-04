@@ -103,4 +103,18 @@ def test_face_normals_indexed_faces():
     assert_array_equal(expected_face_normals, computed_face_normals)
 
 
+def test_normals_2d_vertices():
+    """2D vertices are treated as lying in the z=0 plane."""
+    vertices = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=np.float32)
+    faces = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.uint32)
+    mesh = MeshData(vertices=vertices, faces=faces)
+
+    expected_face_normals = np.array([[0, 0, 1], [0, 0, 1]], dtype=np.float32)
+    assert_array_equal(expected_face_normals, mesh.get_face_normals())
+
+    expected_vertex_normals = np.tile([0, 0, 1], (4, 1)).astype(np.float32)
+    assert_array_equal(expected_vertex_normals, mesh.get_vertex_normals())
+    assert mesh.get_vertex_normals(indexed='faces').shape == (2, 3, 3)
+
+
 run_tests_if_main()
