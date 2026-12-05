@@ -73,8 +73,10 @@ def test_queue():
 )
 def test_shader_compile_error_reports_context_mismatch(monkeypatch, version, expect_hint):
     parser = glir.GlirParser()
-    parser.capabilities["gl_version"] = version
+    monkeypatch.setattr(glir.gl, "glGetParameter", mock.Mock(side_effect=[version, 4096]))
     for name, result in (
+        ("glEnable", None),
+        ("glBindFramebuffer", None),
         ("glCreateShader", 1),
         ("glShaderSource", None),
         ("glCompileShader", None),
@@ -84,10 +86,29 @@ def test_shader_compile_error_reports_context_mismatch(monkeypatch, version, exp
         monkeypatch.setattr(glir.gl, name, mock.Mock(return_value=result))
     monkeypatch.setattr(glir.GlirParser, "shader_compatibility", "desktop")
 
-    shader = glir.GlirVertexShader(parser, 1)
     with pytest.raises(RuntimeError, match="unsupported version") as error:
-        shader.set_data(0, "void main() {}")
+        parser.parse([
+            ("CURRENT", 0, 0),
+            ("CREATE", 1, "VertexShader"),
+            ("DATA", 1, 0, "void main() {}"),
+        ])
+    assert parser.capabilities["gl_version"] == version
     assert ("active OpenGL context is OpenGL ES" in str(error.value)) == expect_hint
+
+
+def test_context_mismatch_warns_before_debug_gl_error(monkeypatch, caplog):
+    parser = glir.GlirParser()
+    monkeypatch.setattr(
+        glir.gl, "glGetParameter", mock.Mock(side_effect=["OpenGL ES 3.2 example", 4096])
+    )
+    monkeypatch.setattr(glir.GlirParser, "shader_compatibility", "desktop")
+    monkeypatch.setattr(
+        glir.gl, "glEnable", mock.Mock(side_effect=RuntimeError("GL_INVALID_ENUM"))
+    )
+
+    with pytest.raises(RuntimeError, match="GL_INVALID_ENUM"):
+        parser.parse([("CURRENT", 0, 0)])
+    assert "active OpenGL context is OpenGL ES" in caplog.text
 
 
 def test_queue_filters_redundant_gl_state():

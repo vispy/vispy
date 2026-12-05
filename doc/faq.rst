@@ -112,8 +112,8 @@ explicitly with ::
 
 https://en.wikipedia.org/wiki/EGL_(API)
 
-Why does Qt report that GLSL version 120 is unsupported?
---------------------------------------------------------
+Why does my OpenGL driver reject GLSL version 120?
+--------------------------------------------------
 
 On some Linux systems running Wayland, Qt may create an OpenGL ES context
 while VisPy is configured to use desktop OpenGL. The GLSL version used by
