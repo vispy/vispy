@@ -1001,6 +1001,12 @@ class GlirShader(GlirObject):
         if not status:
             errors = gl.glGetShaderInfoLog(self._handle)
             errormsg = self._get_error(code, errors, 4)
+            version = self._parser.capabilities.get('gl_version') or ''
+            if convert == 'desktop' and version.startswith('OpenGL ES '):
+                errormsg += (
+                    "\nThe active OpenGL context is OpenGL ES, but VisPy is "
+                    "configured for desktop OpenGL."
+                )
             raise RuntimeError("Shader compilation error in %s:\n%s" %
                                (self._target, errormsg))
 

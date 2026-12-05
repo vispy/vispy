@@ -112,6 +112,18 @@ explicitly with ::
 
 https://en.wikipedia.org/wiki/EGL_(API)
 
+Why does Qt report that GLSL version 120 is unsupported?
+--------------------------------------------------------
+
+On some Linux systems running Wayland, Qt may create an OpenGL ES context
+while VisPy is configured to use desktop OpenGL. The GLSL version used by
+desktop shaders may be unsupported in that context. If the shader error
+reports this mismatch and XWayland is available, start the application
+with Qt's X11 platform plugin::
+
+    QT_QPA_PLATFORM=xcb python my_script.py
+
+
 How to achieve transparency with 2D objects?
 --------------------------------------------
 

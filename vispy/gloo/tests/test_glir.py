@@ -10,6 +10,7 @@ from vispy.gloo import glir
 from vispy.testing import requires_application, requires_pyopengl, run_tests_if_main
 
 import numpy as np
+import pytest
 
 
 def test_queue():
@@ -64,6 +65,29 @@ def test_queue():
     # make sure that precision is first (version is removed)
     # precisions must come before code
     assert shader3.startswith('precision')
+
+
+@pytest.mark.parametrize(
+    ("version", "expect_hint"),
+    [("OpenGL ES 3.2 example", True), ("4.6 example", False)],
+)
+def test_shader_compile_error_reports_context_mismatch(monkeypatch, version, expect_hint):
+    parser = glir.GlirParser()
+    parser.capabilities["gl_version"] = version
+    for name, result in (
+        ("glCreateShader", 1),
+        ("glShaderSource", None),
+        ("glCompileShader", None),
+        ("glGetShaderParameter", False),
+        ("glGetShaderInfoLog", "ERROR: 0:2: unsupported version"),
+    ):
+        monkeypatch.setattr(glir.gl, name, mock.Mock(return_value=result))
+    monkeypatch.setattr(glir.GlirParser, "shader_compatibility", "desktop")
+
+    shader = glir.GlirVertexShader(parser, 1)
+    with pytest.raises(RuntimeError, match="unsupported version") as error:
+        shader.set_data(0, "void main() {}")
+    assert ("active OpenGL context is OpenGL ES" in str(error.value)) == expect_hint
 
 
 def test_queue_filters_redundant_gl_state():
