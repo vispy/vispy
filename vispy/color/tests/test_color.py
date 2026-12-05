@@ -8,6 +8,8 @@ from numpy.testing import assert_array_equal, assert_array_almost_equal, assert_
 from vispy.color import (Color, ColorArray, get_color_names,
                          Colormap,
                          get_color_dict, get_colormap, get_colormaps)
+from vispy.color.color_space import (_rgb_to_hsv, _hsv_to_rgb, _rgb_to_lab,
+                                     _lab_to_rgb)
 from vispy.visuals.shaders import Function
 from vispy.util import use_log_level
 from vispy.testing import (run_tests_if_main, assert_equal, assert_raises,
@@ -211,6 +213,27 @@ def test_color_conversion():
         c.lab = lab
         assert_allclose(c.lab, lab, atol=1e-4, rtol=1e-4)
         assert_allclose(c.rgb, rgb, atol=1e-4, rtol=1e-4)
+
+
+def test_color_conversion_alpha():
+    """Test that color conversions keep an alpha column"""
+    rgba = np.array([[1., 0., 0., 0.25], [0.2, 0.4, 0.6, 0.5]])
+    hsva = _rgb_to_hsv(rgba)
+    assert hsva.shape == (2, 4)
+    assert_allclose(hsva[:, 3], rgba[:, 3])
+    assert_allclose(_hsv_to_rgb(hsva), rgba, atol=1e-6)
+    laba = _rgb_to_lab(rgba)
+    assert laba.shape == (2, 4)
+    assert_allclose(laba[:, 3], rgba[:, 3])
+    assert_allclose(_lab_to_rgb(laba), rgba, atol=1e-4)
+
+    # through the public API
+    c = ColorArray([[0, 1, 1, 0.5]], color_space='hsv')
+    assert_allclose(c.rgba, [[1, 0, 0, 0.5]])
+    c.hsv = [[240, 1, 1, 0.25]]
+    assert_allclose(c.rgba, [[0, 0, 1, 0.25]])
+    c.lab = np.concatenate((ColorArray('lime').lab, [[0.75]]), axis=1)
+    assert_allclose(c.rgba, [[0, 1, 0, 0.75]], atol=1e-4)
 
 
 def test_colormap_interpolation():

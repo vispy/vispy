@@ -69,7 +69,7 @@ def _rgb_to_hsv(rgbs):
         hsvs.append(hsv)
     hsvs = np.array(hsvs, dtype=np.float32)
     if n_dim == 4:
-        hsvs = np.concatenate((hsvs, rgbs[:, 3]), axis=1)
+        hsvs = np.concatenate((hsvs, rgbs[:, 3:]), axis=1)
     return hsvs
 
 
@@ -100,7 +100,7 @@ def _hsv_to_rgb(hsvs):
         rgbs.append(rgb)
     rgbs = np.array(rgbs, dtype=np.float32)
     if n_dim == 4:
-        rgbs = np.concatenate((rgbs, hsvs[:, 3]), axis=1)
+        rgbs = np.concatenate((rgbs, hsvs[:, 3:]), axis=1)
     return rgbs
 
 
@@ -150,7 +150,7 @@ def _rgb_to_lab(rgbs):
     labs = [L, a, b]
     # Append alpha if necessary
     if n_dim == 4:
-        labs.append(np.atleast1d(rgbs[:, 3]))
+        labs.append(rgbs[:, 3])
     labs = np.array(labs, order='F').T  # Becomes 'C' order b/c of .T
     return labs
 
@@ -176,6 +176,6 @@ def _lab_to_rgb(labs):
     rgbs[over] = 1.055 * (rgbs[over] ** (1. / 2.4)) - 0.055
     rgbs[~over] *= 12.92
     if n_dim == 4:
-        rgbs = np.concatenate((rgbs, labs[:, 3]), axis=1)
+        rgbs = np.concatenate((rgbs, labs[:, 3:]), axis=1)
     rgbs = np.clip(rgbs, 0., 1.)
     return rgbs
