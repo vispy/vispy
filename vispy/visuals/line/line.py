@@ -399,8 +399,9 @@ class _GLLineVisual(Visual):
 
 
 class _AggLineVisual(Visual):
-    _agg_vtype = np.dtype([('a_position', np.float32, (2,)),
-                           ('a_tangents', np.float32, (4,)),
+    _agg_vtype = np.dtype([('a_position', np.float32, (3,)),
+                           ('a_tangent1', np.float32, (3,)),
+                           ('a_tangent2', np.float32, (3,)),
                            ('a_segment', np.float32, (2,)),
                            ('a_angles', np.float32, (2,)),
                            ('a_texcoord', np.float32, (2,)),
@@ -489,20 +490,25 @@ class _AggLineVisual(Visual):
     @classmethod
     def _agg_bake(cls, vertices, color, closed=False):
         """
-        Bake a list of 2D vertices for rendering them as thick line. Each line
+        Bake a list of 2D or 3D vertices for rendering them as thick line. Each line
         segment must have its own vertices because of antialias (this means no
         vertex sharing between two adjacent line segments).
         """
         n = len(vertices)
-        P = np.array(vertices).reshape(n, 2).astype(float)
+        P = np.asarray(vertices, dtype=float)
+        if P.ndim != 2 or P.shape[1] not in (2, 3):
+            raise ValueError(
+                f"Line method 'agg' requires 2D or 3D coordinates; got shape {P.shape}."
+            )
+        if P.shape[1] == 2:
+            P = np.column_stack([P, np.zeros(n, dtype=float)])
         idx = np.arange(n)  # used to eventually tile the color array
 
-        dx, dy = P[0] - P[-1]
-        d = np.sqrt(dx*dx+dy*dy)
+        d = np.linalg.norm(P[0] - P[-1])
 
         # If closed, make sure first vertex = last vertex (+/- epsilon=1e-10)
         if closed and d > 1e-10:
-            P = np.append(P, P[0]).reshape(n+1, 2)
+            P = np.vstack([P, P[0]])
             idx = np.append(idx, idx[-1])
             n += 1
 
@@ -512,16 +518,16 @@ class _AggLineVisual(Visual):
         # Tangents & norms
         T = P[1:] - P[:-1]
 
-        N = np.sqrt(T[:, 0]**2 + T[:, 1]**2)
+        N = np.linalg.norm(T, axis=1)
         # T /= N.reshape(len(T),1)
-        V['a_tangents'][+1:, :2] = T
-        V['a_tangents'][0, :2] = T[-1] if closed else T[0]
-        V['a_tangents'][:-1, 2:] = T
-        V['a_tangents'][-1, 2:] = T[0] if closed else T[-1]
+        V['a_tangent1'][+1:] = T
+        V['a_tangent1'][0] = T[-1] if closed else T[0]
+        V['a_tangent2'][:-1] = T
+        V['a_tangent2'][-1] = T[0] if closed else T[-1]
 
         # Angles
-        T1 = V['a_tangents'][:, :2]
-        T2 = V['a_tangents'][:, 2:]
+        T1 = V['a_tangent1'][:, :2]
+        T2 = V['a_tangent2'][:, :2]
         A = np.arctan2(T1[:, 0]*T2[:, 1]-T1[:, 1]*T2[:, 0],
                        T1[:, 0]*T2[:, 0]+T1[:, 1]*T2[:, 1])
         V['a_angles'][:-1, 0] = A[:-1]
