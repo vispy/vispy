@@ -131,8 +131,8 @@ void main()
 
     //vec2 t1 = normalize(tr_scale*a_tangents.xy);
     //vec2 t2 = normalize(tr_scale*a_tangents.zw);
-    vec2 t1 = normalize(T1);
-    vec2 t2 = normalize(T2);
+    vec2 t1 = (length(T1) > 1e-6) ? normalize(T1) : vec2(1.0, 0.0);
+    vec2 t2 = (length(T2) > 1e-6) ? normalize(T2) : t1;
     float u = a_texcoord.x;
     float v = a_texcoord.y;
     vec2 o1 = vec2( +t1.y, -t1.x);
@@ -143,8 +143,10 @@ void main()
     // ----------------------------------------------------------------
     if( t1 != t2 ) {
         float angle  = atan (t1.x*t2.y-t1.y*t2.x, t1.x*t2.x+t1.y*t2.y);
-        vec2 t  = normalize(t1+t2);
+        vec2 t_sum = t1 + t2;
+        vec2 t  = (length(t_sum) > 1e-4) ? normalize(t_sum) : t1;
         vec2 o  = vec2( + t.y, - t.x);
+        float cos_half = max(cos(angle/2.0), 0.1);
 
         if ( v_dash_index > 0.0 )
         {
@@ -195,7 +197,7 @@ void main()
         // --------------------------------------------------------------------
         else
         {
-            position.xy += v * w * o / cos(angle/2.0);
+            position.xy += v * w * o / cos_half;
             if( angle < 0.0 ) {
                 if( u == +1.0 ) {
                     u = v_segment.y + v * w * tan(angle/2.0);
