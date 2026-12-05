@@ -31,6 +31,30 @@ the most complex cases, a custom Visual (custom shader code) may be necessary.
 Before writing a custom Visual, check with VisPy maintainers by asking a
 question on gitter or creating a question as a GitHub issue.
 
+Why do lines look jagged at large coordinates?
+----------------------------------------------
+
+VisPy uploads line positions to the GPU as 32-bit floating-point values.
+At large coordinate magnitudes, nearby positions may round to the same
+value. For example, ``20_000_000`` and ``20_000_001`` become indistinguishable
+when converted to ``float32``.
+
+Subtract a nearby origin from the positions in double precision before
+passing them to the line visual. Use the resulting local coordinates for
+the camera range and any other visuals in the scene. Keep the origin
+separately if you need to convert local coordinates back to the original
+coordinate system.
+
+.. code-block:: python
+
+    import numpy as np
+
+    world = np.array([[20_000_000, 0], [20_000_001, 1]], dtype=np.float64)
+    origin = world[0]
+    local = (world - origin).astype(np.float32)
+    # Pass local to LineVisual or scene.visuals.Line as pos.
+
+
 Is VisPy multi-threaded or thread-safe?
 ---------------------------------------
 
