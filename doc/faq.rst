@@ -31,6 +31,18 @@ the most complex cases, a custom Visual (custom shader code) may be necessary.
 Before writing a custom Visual, check with VisPy maintainers by asking a
 question on gitter or creating a question as a GitHub issue.
 
+For many text labels that share a font size, pass a list of strings and
+their corresponding positions to one :class:`~vispy.visuals.TextVisual`.
+Update the visual's ``text`` property with a new list when the labels change.
+
+.. code-block:: python
+
+    from vispy.visuals import TextVisual
+
+    labels = TextVisual(["10", "20"], pos=[(0, 0), (25, 0)], font_size=12)
+    labels.text = ["11", "21"]
+
+
 Is VisPy multi-threaded or thread-safe?
 ---------------------------------------
 
