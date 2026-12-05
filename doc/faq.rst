@@ -33,7 +33,10 @@ question on gitter or creating a question as a GitHub issue.
 
 For many text labels that share a font size, pass a list of strings and
 their corresponding positions to one :class:`~vispy.visuals.TextVisual`.
-Update the visual's ``text`` property with a new list when the labels change.
+In a scene graph, use :class:`~vispy.scene.visuals.Text` the same way.
+Update ``text`` with a new list when the labels change. You can also assign
+a list of colors to ``color``. If the number of labels changes, update
+``pos`` to match.
 
 .. code-block:: python
 
@@ -41,7 +44,7 @@ Update the visual's ``text`` property with a new list when the labels change.
 
     labels = TextVisual(["10", "20"], pos=[(0, 0), (25, 0)], font_size=12)
     labels.text = ["11", "21"]
-
+    labels.color = ["red", "blue"]
 
 Is VisPy multi-threaded or thread-safe?
 ---------------------------------------
