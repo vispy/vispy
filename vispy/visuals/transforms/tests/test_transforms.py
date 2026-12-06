@@ -314,4 +314,25 @@ def test_log_transform_cpu_inverse(dtype, ncoords, leading_shape):
     assert_allclose(coords, original, rtol=0, atol=0)
 
 
+@pytest.mark.parametrize('transform', [
+    PT(),
+    LT(base=(2, -10, 0)),
+    tr.nonlinear.MagnifyTransform(),
+    tr.nonlinear.Magnify1DTransform(),
+], ids=['polar', 'log', 'magnify', 'magnify1d'])
+def test_nonlinear_transform_integer_input(transform):
+    if isinstance(transform, tr.nonlinear.MagnifyTransform):
+        transform.center = (0, 0)
+        transform.radii = (5, 10)
+        transform.mag = 3
+    coords = [[1, 2, 0], [3, 1, 1]]
+    expected = transform.map(np.array(coords, dtype=np.float64))
+
+    mapped = transform.map(coords)
+    assert mapped.dtype.kind == 'f'
+    assert_allclose(mapped, expected)
+    assert_allclose(transform.imap(coords),
+                    transform.imap(np.array(coords, dtype=np.float64)))
+
+
 run_tests_if_main()
