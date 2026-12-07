@@ -20,7 +20,7 @@ import sys
 
 import numpy as np
 from vispy import app, scene
-from vispy.visuals._complex import PHASE_CMAP, PHASE_MODES
+from vispy.visuals._complex import PHASE_MODES
 
 
 def complex_ramp(size=512, phase_range=(-np.pi, np.pi), mag_range=(0, 10)):
@@ -77,7 +77,7 @@ def on_key_press(event):
     complex_mode = complex_modes[mode_index]
     image.complex_mode = complex_mode
     # phase needs a cyclic colormap to avoid a discontinuity at +/- pi
-    image.cmap = PHASE_CMAP if complex_mode in PHASE_MODES else 'viridis'
+    image.cmap = 'phase' if complex_mode in PHASE_MODES else 'viridis'
     canvas.title = f'Complex number view: {complex_mode}'
     canvas.update()
 

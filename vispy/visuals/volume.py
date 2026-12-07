@@ -130,6 +130,32 @@ float rand(vec2 co)
     return fract(sin(dot(co.xy ,vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// The raw texture data is interpreted through three hooks, which subclasses
+// can replace (see e.g. ComplexVolumeVisual). rgb data is handled here
+// directly and never reaches them.
+//   $toScalar: the scalar used to compare samples along the ray (mip, minip,
+//       attenuated_mip, iso threshold and gradient)
+//   $colormapInput: the colormap input (x, normalized by clim and gamma) and
+//       an opacity factor (y)
+//   $averageSample: transform applied to each sample before it is
+//       accumulated by the average method
+
+float colorToScalar(vec4 color)
+{
+    if (u_rgb_mode == 1)
+        // perceptual luminance, a good approach to transform rgb into a single
+        // value for things like gradient calculations in isosurface
+        return dot(color.rgb, vec3(0.2126, 0.7152, 0.0722)) * color.a;
+    return $toScalar(color);
+}
+
+vec4 prepareAverageSample(vec4 color)
+{
+    if (u_rgb_mode == 1)
+        return color;
+    return $averageSample(color);
+}
+
 vec4 applyColormap(vec4 color) {
     if (u_rgb_mode == 1) {
         // clim and gamma are applied per channel for rgb data
@@ -138,10 +164,8 @@ vec4 applyColormap(vec4 color) {
         color.rgb = pow(color.rgb, vec3(gamma));
         return color;
     }
-    // for scalar and complex data, $colormapInput converts the raw texture
-    // value into the colormap input (x, already normalized by clim and gamma)
-    // and an opacity factor (y). Note that this is decoupled from
-    // $colorToScalar, which decides how samples are compared along the ray.
+    // decoupled from colorToScalar: e.g. complex phase modes compare samples
+    // by magnitude, but color them by phase
     vec2 cmap_input = $colormapInput(color, clim, gamma);
     vec4 mapped = $cmap(cmap_input.x);
     mapped.a *= cmap_input.y;
@@ -155,13 +179,7 @@ vec4 brighterSample(vec4 color1, vec4 color2)
     // across samples (e.g. the real part of one and the imaginary of another)
     if (u_rgb_mode == 1)
         return max(color1, color2);
-    return ($colorToScalar(color1) >= $colorToScalar(color2)) ? color1 : color2;
-}
-
-vec4 prepareAverageSample(vec4 color)
-{
-    // transform a sample before it is accumulated by the average method
-    return $averageSample(color);
+    return (colorToScalar(color1) >= colorToScalar(color2)) ? color1 : color2;
 }
 
 
@@ -178,15 +196,15 @@ vec4 calculateColor(vec4 betterColor, vec3 loc, vec3 step)
     vec3 N; // normal
     color1 = $get_data(loc+vec3(-step[0],0.0,0.0) );
     color2 = $get_data(loc+vec3(step[0],0.0,0.0) );
-    N[0] = $colorToScalar(color1) - $colorToScalar(color2);
+    N[0] = colorToScalar(color1) - colorToScalar(color2);
     betterColor = brighterSample(brighterSample(color1, color2), betterColor);
     color1 = $get_data(loc+vec3(0.0,-step[1],0.0) );
     color2 = $get_data(loc+vec3(0.0,step[1],0.0) );
-    N[1] = $colorToScalar(color1) - $colorToScalar(color2);
+    N[1] = colorToScalar(color1) - colorToScalar(color2);
     betterColor = brighterSample(brighterSample(color1, color2), betterColor);
     color1 = $get_data(loc+vec3(0.0,0.0,-step[2]) );
     color2 = $get_data(loc+vec3(0.0,0.0,step[2]) );
-    N[2] = $colorToScalar(color1) - $colorToScalar(color2);
+    N[2] = colorToScalar(color1) - colorToScalar(color2);
     betterColor = brighterSample(brighterSample(color1, color2), betterColor);
     float gm = length(N); // gradient magnitude
     N = normalize(N);
@@ -304,7 +322,7 @@ void main() {
             {
                 // Get sample color
                 vec4 color = $get_data(loc);
-                float val = $colorToScalar(color);
+                float val = colorToScalar(color);
                 texture_sampled = true;
 
                 $in_loop
@@ -407,26 +425,17 @@ _RAYCASTING_SETUP_PLANE = """
     float start_depth = 0.0;
 """
 
-_COLOR_TO_SCALAR = """
-float colorToScalar(vec4 color)
+# Default implementations of the data hooks for scalar data (see the comment
+# above colorToScalar in the fragment shader).
+_TO_SCALAR = """
+float red_to_scalar(vec4 color)
 {
     return color.r;
 }
 """
 
-_COLOR_TO_SCALAR_RGB = """
-float colorToScalar(vec4 color)
-{
-    // perceptual luminance, a good approach to transform rgb into a single
-    // value for things like gradient calculations in isosurface
-    return dot(color.rgb, vec3(0.2126, 0.7152, 0.0722)) * color.a;
-}
-"""
-
-# $colormapInput: the input of the colormap (x, normalized by clim and gamma)
-# and an opacity factor (y). Unused for rgb data.
 _COLORMAP_INPUT = """
-vec2 colormapInput(vec4 color, vec2 clim, float gamma)
+vec2 red_to_colormap_input(vec4 color, vec2 clim, float gamma)
 {
     float scalar = clamp(color.r, min(clim.x, clim.y), max(clim.x, clim.y));
     scalar = (scalar - clim.x) / (clim.y - clim.x);
@@ -434,10 +443,8 @@ vec2 colormapInput(vec4 color, vec2 clim, float gamma)
 }
 """
 
-# $averageSample: transform applied to each sample before it is accumulated
-# by the average method.
 _AVERAGE_SAMPLE = """
-vec4 averageSample(vec4 color)
+vec4 identity_sample(vec4 color)
 {
     return color;
 }
@@ -475,7 +482,7 @@ _MIP_SNIPPETS = dict(
             vec4 maxcolor = $get_data(start_loc + step * float(maxi));
             for (int i=0; i<10; i++) {
                 vec4 scolor = $get_data(loc);
-                float val = $colorToScalar(scolor);
+                float val = colorToScalar(scolor);
                 if ( val > maxval) {
                     maxval = val;
                     maxcolor = scolor;
@@ -563,7 +570,7 @@ _MINIP_SNIPPETS = dict(
             vec4 mincolor = $get_data(start_loc + step * float(mini));
             for (int i=0; i<10; i++) {
                 vec4 scolor = $get_data(loc);
-                float val = $colorToScalar(scolor);
+                float val = colorToScalar(scolor);
                 if ( val < minval) {
                     minval = val;
                     mincolor = scolor;
@@ -635,7 +642,7 @@ _ISO_SNIPPETS = dict(
             vec3 iloc = loc - step;
             for (int i=0; i<10; i++) {
                 color = $get_data(iloc);
-                if ($colorToScalar(color) > u_threshold) {
+                if (colorToScalar(color) > u_threshold) {
                     color = calculateColor(color, iloc, dstep);
                     gl_FragColor = applyColormap(color);
 
@@ -966,11 +973,7 @@ class VolumeVisual(Visual):
         self.shared_program['u_shape'] = (vol.shape[2], vol.shape[1],
                                           vol.shape[0])
         is_rgb = vol.ndim == 4 and vol.shape[-1] >= 3
-        if is_rgb != getattr(self, '_is_rgb', None):
-            # the shader hooks depend on whether the data is rgb
-            self._need_interpolation_update = True
-        self._is_rgb = is_rgb
-        self.shared_program['u_rgb_mode'] = 1 if self._is_rgb else 0
+        self.shared_program['u_rgb_mode'] = 1 if is_rgb else 0
 
         shape = vol.shape[:3]
         if self._vol_shape != shape:
@@ -1170,8 +1173,8 @@ class VolumeVisual(Visual):
         return self._rendering_methods[self.method]['in_loop']
 
     @property
-    def _color_to_scalar_snippet(self):
-        return Function(_COLOR_TO_SCALAR_RGB) if self._is_rgb else Function(_COLOR_TO_SCALAR)
+    def _to_scalar_snippet(self):
+        return Function(_TO_SCALAR)
 
     @property
     def _colormap_input_snippet(self):
@@ -1182,8 +1185,8 @@ class VolumeVisual(Visual):
         return Function(_AVERAGE_SAMPLE)
 
     def _set_data_hooks(self):
-        """Set the shader hooks that interpret the raw texture data."""
-        self.shared_program.frag['colorToScalar'] = self._color_to_scalar_snippet
+        """Set the shader hooks that interpret the raw (non-rgb) texture data."""
+        self.shared_program.frag['toScalar'] = self._to_scalar_snippet
         self.shared_program.frag['colormapInput'] = self._colormap_input_snippet
         self.shared_program.frag['averageSample'] = self._average_sample_snippet
 
@@ -1225,11 +1228,9 @@ class VolumeVisual(Visual):
                              (known_methods, method))
         self._method = method
 
-        # $get_data and $colorToScalar need to be unset and re-set, since
-        # they are present inside the snippets.
+        # $get_data needs to be unset and re-set, since it's present inside the snippets.
         #       Program should probably be able to do this automatically
         self.shared_program.frag['get_data'] = None
-        self.shared_program.frag['colorToScalar'] = None
         self.shared_program.frag['raycasting_setup'] = self._raycasting_setup_snippet
         self.shared_program.frag['before_loop'] = self._before_loop_snippet
         self.shared_program.frag['in_loop'] = self._in_loop_snippet

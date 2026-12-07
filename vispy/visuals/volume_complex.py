@@ -4,16 +4,42 @@
 
 import numpy as np
 
-from ._complex import (COMPLEX_AVERAGE_SAMPLE, COMPLEX_COLORMAP_INPUT,  # noqa: F401
-                       COMPLEX_MODES, COMPLEX_TO_SCALAR, CPU_COMPLEX_TO_SCALAR,
-                       PHASE_CMAP, PHASE_MODES, check_complex_mode, complex_clim,
-                       complex_scalar, convert_complex_to_float_view,
-                       default_complex_cmap)
+from ._complex import (COMPLEX_COLORMAP_INPUT, COMPLEX_MODE_IDS,
+                       check_complex_mode, complex_clim, complex_scalar,
+                       convert_complex_to_float_view, default_complex_cmap)
 from .shaders import Function
 from .volume import VolumeVisual
 
-# See ._complex for how each complex mode maps onto the VolumeVisual shader
-# hooks ($colorToScalar, $colormapInput and $averageSample).
+# The complex modes map onto the VolumeVisual shader hooks with GLSL functions
+# shared by all modes, selecting the mode with their $mode uniform (see ._complex):
+#   * $colormapInput: COMPLEX_COLORMAP_INPUT, shared with ComplexImage.
+#   * $toScalar: the scalar used by the ray sampling comparisons (mip and
+#     similar, iso threshold, gradients). The phase modes use the magnitude:
+#     the strongest voxel wins and is then colored by its phase, isosurfaces are
+#     magnitude isosurfaces, and gradients never deal with the phase wraparound.
+#   * $averageSample: the value accumulated by the 'average' method. Magnitude
+#     accumulates abs(z), giving mean(abs(z)); the other modes accumulate the
+#     complex values, which is linear for real/imaginary and a magnitude-weighted
+#     circular mean for the phase modes.
+# GLSL braces are doubled, since the mode ids are substituted with str.format.
+
+_COMPLEX_TO_SCALAR = """
+float complex_to_scalar(vec4 c) {{
+    if ($mode == {real}) return c.r;
+    if ($mode == {imaginary}) return c.g;
+    // magnitude, and the phase modes, which select samples by magnitude
+    return length(c.rg);
+}}
+""".format(**COMPLEX_MODE_IDS)
+
+_COMPLEX_AVERAGE_SAMPLE = """
+vec4 complex_average_sample(vec4 c) {{
+    // storing abs(z) in the real channel keeps length(c.rg) == abs(z), so the
+    // other functions need no special casing
+    if ($mode == {magnitude}) return vec4(length(c.rg), 0.0, 0.0, c.a);
+    return c;
+}}
+""".format(**COMPLEX_MODE_IDS)
 
 
 class ComplexVolumeVisual(VolumeVisual):
@@ -42,19 +68,20 @@ class ComplexVolumeVisual(VolumeVisual):
         voxel along the ray, 'iso' draws a magnitude isosurface colored by
         phase), ``clim``, ``gamma`` and ``threshold`` apply to the magnitude,
         and the phase is always mapped from its full (-pi, pi] range onto the
-        colormap. A cyclic colormap should be used for these modes.
+        colormap. A cyclic colormap (such as 'phase', or matplotlib's
+        'twilight') should be used for these modes.
 
         The 'average' method averages the magnitude (mean(abs(z))) in
         'magnitude' mode, and the complex values in the other modes, which
-        is a magnitude-weighted circular mean for the phase.
+        is a magnitude-weighted circular mean for the phase modes.
     cmap : str | Colormap | None
-        Colormap to use. If None (default), a cyclic hue colormap is used
+        Colormap to use. If None (default), the cyclic 'phase' colormap is used
         for the phase modes, and 'grays' otherwise.
     **kwargs : dict
         Keyword arguments to pass to :class:`~vispy.visuals.VolumeVisual`.
     """
 
-    COMPLEX_MODES = COMPLEX_MODES
+    COMPLEX_MODES = frozenset(COMPLEX_MODE_IDS)
 
     def __init__(self, vol, complex_mode="magnitude", cmap=None, **kwargs):
         check_complex_mode(complex_mode)
@@ -62,6 +89,14 @@ class ComplexVolumeVisual(VolumeVisual):
         vol = np.asarray(vol)
         self._data_is_complex = np.iscomplexobj(vol)
         self._data = vol if self._data_is_complex else None
+        # the same shader functions serve all complex modes: switching mode only
+        # updates their $mode uniform, without recompiling the shader
+        self._complex_hooks = {
+            'toScalar': Function(_COMPLEX_TO_SCALAR),
+            'colormapInput': Function(COMPLEX_COLORMAP_INPUT),
+            'averageSample': Function(_COMPLEX_AVERAGE_SAMPLE),
+        }
+        self._update_complex_hooks_mode()
 
         if cmap is None:
             cmap = default_complex_cmap(complex_mode, 'grays')
@@ -144,8 +179,12 @@ class ComplexVolumeVisual(VolumeVisual):
                 self.clim = "auto"
                 if self._auto_threshold:
                     VolumeVisual.threshold.fset(self, self._calc_complex_threshold())
-            self._need_interpolation_update = True
+            self._update_complex_hooks_mode()
             self.update()
+
+    def _update_complex_hooks_mode(self):
+        for fn in self._complex_hooks.values():
+            fn['mode'] = COMPLEX_MODE_IDS[self._complex_mode]
 
     @property
     def threshold(self):
@@ -162,21 +201,21 @@ class ComplexVolumeVisual(VolumeVisual):
         VolumeVisual.threshold.fset(self, value)
 
     @property
-    def _color_to_scalar_snippet(self):
+    def _to_scalar_snippet(self):
         if self._data_is_complex:
-            return Function(COMPLEX_TO_SCALAR[self._complex_mode])
-        return super()._color_to_scalar_snippet
+            return self._complex_hooks['toScalar']
+        return super()._to_scalar_snippet
 
     @property
     def _colormap_input_snippet(self):
         if self._data_is_complex:
-            return Function(COMPLEX_COLORMAP_INPUT[self._complex_mode])
+            return self._complex_hooks['colormapInput']
         return super()._colormap_input_snippet
 
     @property
     def _average_sample_snippet(self):
         if self._data_is_complex:
-            return Function(COMPLEX_AVERAGE_SAMPLE[self._complex_mode])
+            return self._complex_hooks['averageSample']
         return super()._average_sample_snippet
 
     @VolumeVisual.clim.setter

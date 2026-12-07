@@ -4,15 +4,14 @@
 
 import numpy as np
 
-from ._complex import (COMPLEX_COLORMAP_INPUT, COMPLEX_MODES,  # noqa: F401
-                       CPU_COMPLEX_TO_SCALAR, PHASE_CMAP, PHASE_MODES,
+from ._complex import (COMPLEX_COLORMAP_INPUT, COMPLEX_MODE_IDS,
                        check_complex_mode, complex_clim,
                        convert_complex_to_float_view, default_complex_cmap)
 from .image import ImageVisual, _IS_NAN_NEVER
 from .shaders import Function
 
 # Same hooks as ComplexVolumeVisual: $colormap_input returns the colormap input
-# (x) and an opacity factor (y), see ._complex for the per-mode definitions.
+# (x) and an opacity factor (y), see ._complex for how it handles each mode.
 _COMPLEX_COLOR_TRANSFORM = """
 vec4 complex_color_transform(vec4 c) {
     vec2 cmap_input = $colormap_input(c, $clim, $gamma);
@@ -46,10 +45,10 @@ class ComplexImageVisual(ImageVisual):
 
         In the 'phase' and 'phase_magnitude' modes, ``clim`` and ``gamma``
         apply to the magnitude, and the phase is always mapped from its full
-        (-pi, pi] range onto the colormap. A cyclic colormap should be used
-        for these modes.
+        (-pi, pi] range onto the colormap. A cyclic colormap (such as 'phase',
+        or matplotlib's 'twilight') should be used for these modes.
     cmap : str | Colormap | None
-        Colormap to use. If None (default), a cyclic hue colormap is used
+        Colormap to use. If None (default), the cyclic 'phase' colormap is used
         for the phase modes, and 'viridis' otherwise.
     clim : str | tuple
         Color limits, applied to the real or imaginary component, or to the
@@ -59,7 +58,7 @@ class ComplexImageVisual(ImageVisual):
         Keyword arguments to pass to :class:`~vispy.visuals.ImageVisual`.
     """
 
-    COMPLEX_MODES = COMPLEX_MODES
+    COMPLEX_MODES = frozenset(COMPLEX_MODE_IDS)
 
     def __init__(self, data=None, complex_mode="magnitude", cmap=None, clim="auto", **kwargs):
         check_complex_mode(complex_mode)
@@ -68,6 +67,10 @@ class ComplexImageVisual(ImageVisual):
         self._complex_data = None
         self._data_is_complex = False
         self._clim_is_auto = True
+        # the same shader function serves all complex modes: switching mode only
+        # updates its $mode uniform, without rebuilding the color transform
+        self._colormap_input = Function(COMPLEX_COLORMAP_INPUT)
+        self._colormap_input['mode'] = COMPLEX_MODE_IDS[complex_mode]
         if data is not None:
             data = np.asarray(data)
             if np.iscomplexobj(data):
@@ -133,7 +136,7 @@ class ComplexImageVisual(ImageVisual):
         check_complex_mode(value)
         if self._complex_mode != value:
             self._complex_mode = value
-            self._need_colortransform_update = True
+            self._colormap_input['mode'] = COMPLEX_MODE_IDS[value]
             if self._data_is_complex:
                 self.clim = "auto"
             self.update()
@@ -151,7 +154,7 @@ class ComplexImageVisual(ImageVisual):
         if not self._data_is_complex:
             return super()._build_color_transform()
         fun = Function(_COMPLEX_COLOR_TRANSFORM)
-        fun['colormap_input'] = Function(COMPLEX_COLORMAP_INPUT[self._complex_mode])
+        fun['colormap_input'] = self._colormap_input
         fun['cmap'] = Function(self.cmap.glsl_map)
         fun['clim'] = self._texture.clim_normalized
         fun['gamma'] = self.gamma

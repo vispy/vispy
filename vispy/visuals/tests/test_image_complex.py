@@ -1,5 +1,6 @@
 from vispy.scene.visuals import ComplexImage
-from vispy.visuals._complex import CPU_COMPLEX_TO_SCALAR, PHASE_CMAP
+from vispy.color import get_colormap
+from vispy.visuals._complex import CPU_COMPLEX_TO_SCALAR
 from vispy.testing import requires_application, requires_pyopengl, TestingCanvas
 from vispy.testing.image_tester import downsample
 
@@ -96,8 +97,9 @@ def test_image_complex_clim():
         ComplexImage(data, complex_mode="foo")
 
     # phase modes default to a cyclic colormap
-    assert ComplexImage(data, complex_mode="phase").cmap is PHASE_CMAP
-    assert ComplexImage(data, complex_mode="magnitude").cmap is not PHASE_CMAP
+    phase_cmap = get_colormap("phase")
+    assert ComplexImage(data, complex_mode="phase").cmap is phase_cmap
+    assert ComplexImage(data, complex_mode="magnitude").cmap is not phase_cmap
 
 
 @requires_application()
@@ -123,3 +125,20 @@ def test_image_complex_set_data_switch():
         rendered = c.render()
         rendered = downsample(rendered, rendered.shape[0] // shape[0], axis=(0, 1))
         compare_render(_expected(data, "magnitude"), rendered)
+
+
+@requires_application()
+def test_image_complex_mode_switch_render():
+    """Switching complex_mode only updates a uniform; the render must follow."""
+    shape = (40, 40)
+    rng = np.random.default_rng(0)
+    data = (rng.random(shape) + 1j * (rng.random(shape) - 0.5)).astype(np.complex64)
+
+    with TestingCanvas(size=shape, bgcolor="w") as c:
+        im = ComplexImage(data, cmap="grays", complex_mode="magnitude", parent=c.scene)
+        for mode in ["magnitude", "real", "phase", "imaginary"]:
+            im.complex_mode = mode
+            im.cmap = "grays"
+            rendered = c.render()
+            rendered = downsample(rendered, rendered.shape[0] // shape[0], axis=(0, 1))
+            compare_render(_expected(data, mode), rendered)

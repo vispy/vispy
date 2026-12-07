@@ -9,7 +9,8 @@ from vispy import scene
 from vispy.testing import TestingCanvas, requires_application, requires_pyopengl
 from vispy.testing.image_tester import downsample
 from vispy.testing.rendered_array_tester import compare_render
-from vispy.visuals._complex import CPU_COMPLEX_TO_SCALAR, PHASE_CMAP
+from vispy.color import get_colormap
+from vispy.visuals._complex import CPU_COMPLEX_TO_SCALAR
 
 MODES = ["real", "imaginary", "magnitude", "phase", "phase_magnitude"]
 METHODS = ["mip", "minip", "attenuated_mip", "translucent", "additive", "iso", "average"]
@@ -62,9 +63,10 @@ def test_complex_volume_defaults():
 
     # phase modes default to a cyclic colormap
     V = scene.visuals.ComplexVolume(data, complex_mode='phase')
-    assert V.cmap is PHASE_CMAP
-    np.testing.assert_allclose(PHASE_CMAP.map(np.array([0.0])),
-                               PHASE_CMAP.map(np.array([1.0])))
+    phase_cmap = get_colormap('phase')
+    assert V.cmap is phase_cmap
+    np.testing.assert_allclose(phase_cmap.map(np.array([0.0])),
+                               phase_cmap.map(np.array([1.0])))
 
 
 @requires_pyopengl()
@@ -144,3 +146,23 @@ def test_complex_volume_mip_phase(complex_mode):
         expected = expected * (sel_mag - mag.min()) / (mag.max() - mag.min())
     np.testing.assert_allclose(rendered[..., :3], np.repeat(expected[..., None] * 255, 3, -1),
                                atol=2)
+
+
+@requires_pyopengl()
+@requires_application()
+def test_complex_volume_mode_switch_render():
+    """Switching complex_mode only updates a uniform; the render must follow."""
+    data = _complex_data()
+    size = data.shape[0]
+    with TestingCanvas(size=(size, size), bgcolor='k') as c:
+        v = _mip_view(c, size)
+        volume = scene.visuals.ComplexVolume(data, complex_mode='magnitude', cmap='grays',
+                                             interpolation='nearest', parent=v.scene)
+        c.render()
+        for mode in ['real', 'imaginary', 'magnitude']:
+            volume.complex_mode = mode
+            rendered = c.render()
+            rendered = downsample(rendered, rendered.shape[0] // size, axis=(0, 1)).astype(rendered.dtype)
+            scalar = CPU_COMPLEX_TO_SCALAR[mode](data)
+            scalar = (scalar - scalar.min()) / (scalar.max() - scalar.min())
+            compare_render(scalar.max(axis=1), rendered)

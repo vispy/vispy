@@ -26,7 +26,7 @@ Controls:
 from itertools import cycle
 import numpy as np
 from vispy import app, scene
-from vispy.visuals._complex import PHASE_CMAP, PHASE_MODES
+from vispy.visuals._complex import PHASE_MODES
 
 def complex_ramp(size=256):
     """Returns a complex array where X ramps phase and Y ramps magnitude."""
@@ -64,7 +64,7 @@ def on_key_press(event):
         mode = next(complex_modes)
         volume.complex_mode = mode
         # phase needs a cyclic colormap to avoid a discontinuity at +/- pi
-        volume.cmap = PHASE_CMAP if mode in PHASE_MODES else 'viridis'
+        volume.cmap = 'phase' if mode in PHASE_MODES else 'viridis'
         print(f"Complex mode: {mode}")
 
 
