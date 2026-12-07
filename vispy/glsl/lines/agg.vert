@@ -198,18 +198,16 @@ void main()
         // --------------------------------------------------------------------
         else
         {
-            position.xy += v * w * o / cos_half;
-            if( angle < 0.0 ) {
-                if( u == +1.0 ) {
-                    u = v_segment.y + v * w * tan_half;
-                } else {
-                    u = v_segment.x - v * w * tan_half;
-                }
+            if (cos(angle/2.0) < 0.5) {
+                vec2 o_seg = (u < 0.0) ? o2 : o1;
+                position.xy += v * w * o_seg;
+                u = (u == +1.0) ? v_segment.y : v_segment.x;
             } else {
+                position.xy += v * w * o / cos(angle/2.0);
                 if( u == +1.0 ) {
-                    u = v_segment.y + v * w * tan_half;
+                    u = v_segment.y + v * w * tan(angle/2.0);
                 } else {
-                    u = v_segment.x - v * w * tan_half;
+                    u = v_segment.x - v * w * tan(angle/2.0);
                 }
             }
         }
