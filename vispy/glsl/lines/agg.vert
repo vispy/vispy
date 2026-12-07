@@ -147,6 +147,7 @@ void main()
         vec2 t  = (length(t_sum) > 1e-4) ? normalize(t_sum) : t1;
         vec2 o  = vec2( + t.y, - t.x);
         float cos_half = max(cos(angle/2.0), 0.1);
+        float tan_half = sin(angle/2.0) / cos_half;
 
         if ( v_dash_index > 0.0 )
         {
@@ -200,15 +201,15 @@ void main()
             position.xy += v * w * o / cos_half;
             if( angle < 0.0 ) {
                 if( u == +1.0 ) {
-                    u = v_segment.y + v * w * tan(angle/2.0);
+                    u = v_segment.y + v * w * tan_half;
                 } else {
-                    u = v_segment.x - v * w * tan(angle/2.0);
+                    u = v_segment.x - v * w * tan_half;
                 }
             } else {
                 if( u == +1.0 ) {
-                    u = v_segment.y + v * w * tan(angle/2.0);
+                    u = v_segment.y + v * w * tan_half;
                 } else {
-                    u = v_segment.x - v * w * tan(angle/2.0);
+                    u = v_segment.x - v * w * tan_half;
                 }
             }
         }
