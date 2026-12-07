@@ -86,10 +86,15 @@ def test_image_complex_clim():
     # 'auto' clims follow new data
     im.set_data(data * 2)
     assert im.clim == pytest.approx((2 * mag.min(), 2 * mag.max()))
-    # fixed clims are kept
+    # fixed clims are kept, across new data and mode changes
     im.clim = (0, 1)
     im.set_data(data * 3)
     assert im.clim == (0, 1)
+    im.complex_mode = "imaginary"
+    assert im.clim == (0, 1)
+    # until 'auto' is set again
+    im.clim = "auto"
+    assert im.clim == pytest.approx((3 * data.imag.min(), 3 * data.imag.max()))
 
     with pytest.raises(ValueError):
         im.complex_mode = "foo"

@@ -74,6 +74,7 @@ class ComplexVolumeVisual(VolumeVisual):
         vol = np.asarray(vol)
         self._data_is_complex = np.iscomplexobj(vol)
         self._data = vol if self._data_is_complex else None
+        self._clim_is_auto = True
         # the same shader functions serve all complex modes: switching mode only
         # updates their $mode uniform, without recompiling the shader
         to_scalar, colormap_input = complex_functions(complex_mode)
@@ -124,7 +125,8 @@ class ComplexVolumeVisual(VolumeVisual):
             The 3D volume. Can be complex or real.
         clim : tuple | str | None
             Colormap limits to use (min, max), or 'auto'. None keeps the
-            current limits.
+            current limits, which are recomputed for the new data if they
+            are 'auto'.
         copy : bool
             See :meth:`VolumeVisual.set_data`.
         """
@@ -134,6 +136,10 @@ class ComplexVolumeVisual(VolumeVisual):
             # the shader hooks depend on whether the data is complex
             self._need_interpolation_update = True
         self._data_is_complex = is_complex
+        if clim is not None:
+            self._clim_is_auto = isinstance(clim, str) and clim == "auto"
+        if self._clim_is_auto:
+            clim = "auto"
 
         if is_complex:
             if vol.ndim != 3:
@@ -162,7 +168,8 @@ class ComplexVolumeVisual(VolumeVisual):
         if self._complex_mode != value:
             self._complex_mode = value
             if self._data_is_complex:
-                self.clim = "auto"
+                if self._clim_is_auto:
+                    self.clim = "auto"
                 if self._auto_threshold:
                     VolumeVisual.threshold.fset(self, self._calc_complex_threshold())
             self._update_complex_hooks_mode()
@@ -205,7 +212,8 @@ class ComplexVolumeVisual(VolumeVisual):
 
     @VolumeVisual.clim.setter
     def clim(self, value):
-        if isinstance(value, str) and value == "auto" and self._data_is_complex:
+        self._clim_is_auto = isinstance(value, str) and value == "auto"
+        if self._clim_is_auto and self._data_is_complex:
             value = self._calc_complex_clim()
         VolumeVisual.clim.fset(self, value)
 

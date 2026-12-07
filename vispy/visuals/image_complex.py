@@ -128,7 +128,7 @@ class ComplexImageVisual(ImageVisual):
         if self._complex_mode != value:
             self._complex_mode = value
             set_complex_functions_mode(self._complex_functions, value)
-            if self._data_is_complex:
+            if self._data_is_complex and self._clim_is_auto:
                 self.clim = "auto"
             self.update()
 

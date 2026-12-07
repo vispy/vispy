@@ -86,6 +86,19 @@ def test_complex_volume_set_data():
     V.set_data(data * 2, clim='auto')
     assert V.complex_mode == 'magnitude'
     assert V.clim == pytest.approx((2 * np.abs(data).min(), 2 * np.abs(data).max()))
+    # 'auto' clims follow new data, even without passing clim again
+    V.set_data(data * 3)
+    assert V.clim == pytest.approx((3 * np.abs(data).min(), 3 * np.abs(data).max()))
+
+    # fixed clims are kept, across new data and mode changes
+    V.clim = (0, 1)
+    V.set_data(data * 4)
+    assert V.clim == (0, 1)
+    V.complex_mode = 'real'
+    assert V.clim == (0, 1)
+    # until 'auto' is set again
+    V.clim = 'auto'
+    assert V.clim == pytest.approx((4 * data.real.min(), 4 * data.real.max()))
 
     with pytest.raises(ValueError):
         V.set_data(np.zeros((20, 20), np.complex64))
