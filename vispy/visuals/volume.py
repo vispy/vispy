@@ -131,14 +131,15 @@ float rand(vec2 co)
 }
 
 // The raw texture data is interpreted through three hooks, which subclasses
-// can replace (see e.g. ComplexVolumeVisual). rgb data is handled here
-// directly and never reaches them.
+// can replace (see e.g. ComplexVolumeVisual). They are called through the
+// plain functions below, so the render method snippets need no template
+// variables of their own.
 //   $toScalar: the scalar used to compare samples along the ray (mip, minip,
-//       attenuated_mip, iso threshold and gradient)
+//       attenuated_mip, iso threshold and gradient).
 //   $colormapInput: the colormap input (x, normalized by clim and gamma) and
-//       an opacity factor (y)
-//   $averageSample: transform applied to each sample before it is
-//       accumulated by the average method
+//       an opacity factor (y).
+//   $averageSample: transform (if any) applied to each sample before it is
+//       accumulated by the average method.
 
 float colorToScalar(vec4 color)
 {
@@ -151,8 +152,6 @@ float colorToScalar(vec4 color)
 
 vec4 prepareAverageSample(vec4 color)
 {
-    if (u_rgb_mode == 1)
-        return color;
     return $averageSample(color);
 }
 
