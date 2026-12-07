@@ -11,6 +11,9 @@ The complex modes are implemented by GLSL functions shared by all modes, where
 the mode is selected via the $mode template variable (a uniform), to avoid
 shader recompilation whenever mode is switched (and keep the branching simpler).
 
+COMPLEX_TO_SCALAR returns the scalar for each mode: the real or imaginary
+component, or the magnitude for the other modes (the phase modes included).
+
 COMPLEX_COLORMAP_INPUT returns the input to be given to the applyColormap
 (normalized to [0, 1]) and an opacity factor.
 Clim and gamma apply to a scalar, not the colormap input: basically, phase modes
@@ -19,6 +22,8 @@ full (-pi, pi] range) while other modes use real/imag component as appropriate.
 """
 
 import numpy as np
+
+from .shaders import Function
 
 COMPLEX_MODE_IDS = {
     "real": 0,
@@ -31,11 +36,21 @@ PHASE_MODES = ("phase", "phase_magnitude")
 
 # note that glsl braces are doubled so they survive str.format
 
+COMPLEX_TO_SCALAR = """
+float complex_to_scalar(vec4 raw) {{
+    if ($mode == {real}) return raw.r;
+    if ($mode == {imaginary}) return raw.g;
+    // magnitude, and the phase modes
+    return length(raw.rg);
+}}
+""".format(**COMPLEX_MODE_IDS)
+
 # signature: vec2 f(vec4 raw, vec2 clim, float gamma) -> (colormap input, opacity)
+# $to_scalar must be set to a COMPLEX_TO_SCALAR function, see complex_functions
 COMPLEX_COLORMAP_INPUT = """
 vec2 complex_colormap_input(vec4 raw, vec2 clim, float gamma) {{
     // clim and gamma apply to the scalar (real, imag, or magnitude)
-    float s = ($mode == {real}) ? raw.r : ($mode == {imaginary}) ? raw.g : length(raw.rg);
+    float s = $to_scalar(raw);
     s = clamp(s, min(clim.x, clim.y), max(clim.x, clim.y));
     s = pow((s - clim.x) / (clim.y - clim.x), gamma);
     if ($mode != {phase} && $mode != {phase_magnitude})
@@ -50,6 +65,25 @@ vec2 complex_colormap_input(vec4 raw, vec2 clim, float gamma) {{
     return vec2(phase_norm, ($mode == {phase_magnitude}) ? s : 1.0);
 }}
 """.format(**COMPLEX_MODE_IDS)
+
+def complex_functions(complex_mode):
+    """Return the (to_scalar, colormap_input) GLSL Functions for a mode.
+
+    colormap_input calls to_scalar. Use set_complex_functions_mode to switch
+    mode without recompiling.
+    """
+    to_scalar = Function(COMPLEX_TO_SCALAR)
+    colormap_input = Function(COMPLEX_COLORMAP_INPUT)
+    colormap_input['to_scalar'] = to_scalar
+    set_complex_functions_mode((to_scalar, colormap_input), complex_mode)
+    return to_scalar, colormap_input
+
+
+def set_complex_functions_mode(functions, complex_mode):
+    """Update the $mode uniform of complex GLSL Functions."""
+    for fn in functions:
+        fn['mode'] = COMPLEX_MODE_IDS[complex_mode]
+
 
 # CPU equivalent of the scalar for each mode (the one clim/gamma use)
 CPU_COMPLEX_TO_SCALAR = {

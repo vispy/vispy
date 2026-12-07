@@ -4,33 +4,18 @@
 
 import numpy as np
 
-from ._complex import (COMPLEX_COLORMAP_INPUT, COMPLEX_MODE_IDS,
-                       check_complex_mode, complex_clim, complex_scalar,
-                       convert_complex_to_float_view, default_complex_cmap)
+from ._complex import (COMPLEX_MODE_IDS, check_complex_mode, complex_clim,
+                       complex_functions, complex_scalar,
+                       convert_complex_to_float_view, default_complex_cmap,
+                       set_complex_functions_mode)
 from .shaders import Function
 from .volume import VolumeVisual
 
-# The complex modes map onto the VolumeVisual shader hooks with GLSL functions
-# shared by all modes, selecting the mode with their $mode uniform (see ._complex):
-#   * $colormapInput: COMPLEX_COLORMAP_INPUT, shared with ComplexImage.
-#   * $toScalar: the scalar used by the ray sampling comparisons (mip and
-#     similar, iso threshold, gradients). The phase modes use the magnitude:
-#     the strongest voxel wins and is then colored by its phase, isosurfaces are
-#     magnitude isosurfaces, and gradients never deal with the phase wraparound.
-#   * $averageSample: the value accumulated by the 'average' method. Magnitude
-#     accumulates abs(z), giving mean(abs(z)); the other modes accumulate the
-#     complex values, which is linear for real/imaginary and a magnitude-weighted
-#     circular mean for the phase modes.
-# GLSL braces are doubled, since the mode ids are substituted with str.format.
-
-_COMPLEX_TO_SCALAR = """
-float complex_to_scalar(vec4 c) {{
-    if ($mode == {real}) return c.r;
-    if ($mode == {imaginary}) return c.g;
-    // magnitude, and the phase modes, which select samples by magnitude
-    return length(c.rg);
-}}
-""".format(**COMPLEX_MODE_IDS)
+# $averageSample is the value accumulated by the 'average' method. Magnitude
+# accumulates abs(z), giving mean(abs(z)); the other modes accumulate the
+# complex values, which is linear for real/imaginary and a magnitude-weighted
+# circular mean for the phase modes.
+# see ._complex for what $mode and mode IDS mean.
 
 _COMPLEX_AVERAGE_SAMPLE = """
 vec4 complex_average_sample(vec4 c) {{
@@ -91,9 +76,10 @@ class ComplexVolumeVisual(VolumeVisual):
         self._data = vol if self._data_is_complex else None
         # the same shader functions serve all complex modes: switching mode only
         # updates their $mode uniform, without recompiling the shader
+        to_scalar, colormap_input = complex_functions(complex_mode)
         self._complex_hooks = {
-            'toScalar': Function(_COMPLEX_TO_SCALAR),
-            'colormapInput': Function(COMPLEX_COLORMAP_INPUT),
+            'toScalar': to_scalar,
+            'colormapInput': colormap_input,
             'averageSample': Function(_COMPLEX_AVERAGE_SAMPLE),
         }
         self._update_complex_hooks_mode()
@@ -183,8 +169,7 @@ class ComplexVolumeVisual(VolumeVisual):
             self.update()
 
     def _update_complex_hooks_mode(self):
-        for fn in self._complex_hooks.values():
-            fn['mode'] = COMPLEX_MODE_IDS[self._complex_mode]
+        set_complex_functions_mode(self._complex_hooks.values(), self._complex_mode)
 
     @property
     def threshold(self):

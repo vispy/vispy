@@ -163,8 +163,8 @@ vec4 applyColormap(vec4 color) {
         color.rgb = pow(color.rgb, vec3(gamma));
         return color;
     }
-    // decoupled from colorToScalar: e.g. complex phase modes compare samples
-    // by magnitude, but color them by phase
+    // cmap_input and alpha modulation are mostly relevant for complex data
+    // (see ComplexVolumeVisual)
     vec2 cmap_input = $colormapInput(color, clim, gamma);
     vec4 mapped = $cmap(cmap_input.x);
     mapped.a *= cmap_input.y;
@@ -173,11 +173,11 @@ vec4 applyColormap(vec4 color) {
 
 vec4 brighterSample(vec4 color1, vec4 color2)
 {
-    // rgb data keeps the per-channel max; scalar and complex data keep the
-    // whole sample with the highest scalar, so components are never mixed
-    // across samples (e.g. the real part of one and the imaginary of another)
     if (u_rgb_mode == 1)
+        // rgb data does per-channel max
         return max(color1, color2);
+    // use this mode's scalar to compare samples without mixing their values together
+    // like rgb does.
     return (colorToScalar(color1) >= colorToScalar(color2)) ? color1 : color2;
 }
 
@@ -424,8 +424,9 @@ _RAYCASTING_SETUP_PLANE = """
     float start_depth = 0.0;
 """
 
-# Default implementations of the data hooks for scalar data (see the comment
-# above colorToScalar in the fragment shader).
+# default implementations of the data hooks for scalar data (see the comment
+# above colorToScalar in the fragment shader). These are overridden by
+# ComplexVolumeVisual
 _TO_SCALAR = """
 float red_to_scalar(vec4 color)
 {

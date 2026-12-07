@@ -4,9 +4,9 @@
 
 import numpy as np
 
-from ._complex import (COMPLEX_COLORMAP_INPUT, COMPLEX_MODE_IDS,
-                       check_complex_mode, complex_clim,
-                       convert_complex_to_float_view, default_complex_cmap)
+from ._complex import (COMPLEX_MODE_IDS, check_complex_mode, complex_clim,
+                       complex_functions, convert_complex_to_float_view,
+                       default_complex_cmap, set_complex_functions_mode)
 from .image import ImageVisual, _IS_NAN_NEVER
 from .shaders import Function
 
@@ -63,8 +63,7 @@ class ComplexImageVisual(ImageVisual):
         self._complex_data = None
         self._data_is_complex = False
         self._clim_is_auto = True
-        self._colormap_input = Function(COMPLEX_COLORMAP_INPUT)
-        self._colormap_input['mode'] = COMPLEX_MODE_IDS[complex_mode]
+        self._complex_functions = complex_functions(complex_mode)
         if data is not None:
             data = np.asarray(data)
             if np.iscomplexobj(data):
@@ -128,7 +127,7 @@ class ComplexImageVisual(ImageVisual):
         check_complex_mode(value)
         if self._complex_mode != value:
             self._complex_mode = value
-            self._colormap_input['mode'] = COMPLEX_MODE_IDS[value]
+            set_complex_functions_mode(self._complex_functions, value)
             if self._data_is_complex:
                 self.clim = "auto"
             self.update()
@@ -146,7 +145,7 @@ class ComplexImageVisual(ImageVisual):
         if not self._data_is_complex:
             return super()._build_color_transform()
         fun = Function(_COMPLEX_COLOR_TRANSFORM)
-        fun['colormap_input'] = self._colormap_input
+        fun['colormap_input'] = self._complex_functions[1]
         fun['cmap'] = Function(self.cmap.glsl_map)
         fun['clim'] = self._texture.clim_normalized
         fun['gamma'] = self.gamma
