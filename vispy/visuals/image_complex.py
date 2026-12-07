@@ -10,8 +10,7 @@ from ._complex import (COMPLEX_COLORMAP_INPUT, COMPLEX_MODE_IDS,
 from .image import ImageVisual, _IS_NAN_NEVER
 from .shaders import Function
 
-# Same hooks as ComplexVolumeVisual: $colormap_input returns the colormap input
-# (x) and an opacity factor (y), see ._complex for how it handles each mode.
+# see ._complex for signature and explaination
 _COMPLEX_COLOR_TRANSFORM = """
 vec4 complex_color_transform(vec4 c) {
     vec2 cmap_input = $colormap_input(c, $clim, $gamma);
@@ -32,8 +31,7 @@ class ComplexImageVisual(ImageVisual):
     ----------
     data : ndarray
         Complex valued image data. Should be a two dimensional array with a dtype
-        of np.complex64 or np.complex128. Real data is also accepted, in which case
-        the visual behaves like an :class:`~vispy.visuals.ImageVisual`.
+        of np.complex64 or np.complex128.
     complex_mode : str
         How complex values are rendered:
 
@@ -43,15 +41,14 @@ class ComplexImageVisual(ImageVisual):
             * 'phase': color by the phase (`np.angle`) of the complex value.
             * 'phase_magnitude': color by the phase, and use the magnitude as opacity.
 
-        In the 'phase' and 'phase_magnitude' modes, ``clim`` and ``gamma``
-        apply to the magnitude, and the phase is always mapped from its full
-        (-pi, pi] range onto the colormap. A cyclic colormap (such as 'phase',
-        or matplotlib's 'twilight') should be used for these modes.
+        In the 'phase' and 'phase_magnitude' modes, clim and gamma apply to
+        the magnitude, and don't affect colormapping. A cyclic colormap (such
+        as 'phase', or 'twilight' from matplotlib) should be used for these modes.
     cmap : str | Colormap | None
         Colormap to use. If None (default), the cyclic 'phase' colormap is used
         for the phase modes, and 'viridis' otherwise.
     clim : str | tuple
-        Color limits, applied to the real or imaginary component, or to the
+        Contrast limits, applied to the real or imaginary component, or to the
         magnitude for the other modes. 'auto' (default) uses the min and max
         of that scalar, and is recomputed when the data or the mode change.
     **kwargs : dict
@@ -62,13 +59,10 @@ class ComplexImageVisual(ImageVisual):
 
     def __init__(self, data=None, complex_mode="magnitude", cmap=None, clim="auto", **kwargs):
         check_complex_mode(complex_mode)
-        # all attributes must be defined before ImageVisual.__init__ freezes the visual
         self._complex_mode = complex_mode
         self._complex_data = None
         self._data_is_complex = False
         self._clim_is_auto = True
-        # the same shader function serves all complex modes: switching mode only
-        # updates its $mode uniform, without rebuilding the color transform
         self._colormap_input = Function(COMPLEX_COLORMAP_INPUT)
         self._colormap_input['mode'] = COMPLEX_MODE_IDS[complex_mode]
         if data is not None:
@@ -119,8 +113,6 @@ class ComplexImageVisual(ImageVisual):
             self._texture._format = None
 
         if self._clim_is_auto:
-            # keep 'auto' clims in sync with the data, like ImageVisual does;
-            # for complex data they are computed on the CPU from the mode's scalar
             self._texture.set_clim(
                 complex_clim(self._complex_data, self._complex_mode) if is_complex else "auto"
             )
