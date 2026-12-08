@@ -265,7 +265,7 @@ class MeshData(object):
             v = self._vertices
         else:
             return None
-        bounds = [(v[:, ax].min(), v[:, ax].max()) for ax in range(v.shape[1])]
+        bounds = [(v[..., ax].min(), v[..., ax].max()) for ax in range(v.shape[-1])]
         return bounds
 
     def set_vertices(self, verts=None, indexed=None, reset_normals=True):
