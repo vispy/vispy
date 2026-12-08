@@ -247,7 +247,7 @@ class Path(Transformable):
                     points = points[4:]
                 elif command == 'T':
                     path.append(
-                        SmoothQuadratic(*points[2:], relative=relative))
+                        SmoothQuadratic(*points[:2], relative=relative))
                     points = points[2:]
                 elif command == 'A':
                     path.append(Arc(*points[:7], relative=relative))
