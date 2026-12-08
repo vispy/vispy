@@ -3,6 +3,7 @@
 # Distributed under the (new) BSD License. See LICENSE.txt for more info.
 
 import numpy as np
+import pytest
 from numpy.testing import assert_array_equal
 
 from vispy.testing import run_tests_if_main
@@ -117,19 +118,18 @@ def test_normals_2d_vertices():
     assert mesh.get_vertex_normals(indexed='faces').shape == (2, 3, 3)
 
 
-def test_bounds_vertices_indexed_by_faces():
+@pytest.mark.parametrize("build", ["per_face_vertices", "get_vertices_indexed"])
+def test_bounds_vertices_indexed_by_faces(build):
     """Bounds are per axis when vertices are indexed by faces."""
     vertices = np.array([[0, 0, 0], [10, 0, 0], [0, 20, 0], [0, 0, 30]],
                         dtype=np.float32)
     faces = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.uint32)
-    expected = [(0, 10), (0, 20), (0, 30)]
-
-    mesh = MeshData(vertices=vertices[faces])
-    assert_array_equal(expected, mesh.get_bounds())
-
-    mesh = MeshData(vertices=vertices, faces=faces)
-    mesh.get_vertices(indexed='faces')
-    assert_array_equal(expected, mesh.get_bounds())
+    if build == "per_face_vertices":
+        mesh = MeshData(vertices=vertices[faces])
+    else:
+        mesh = MeshData(vertices=vertices, faces=faces)
+        mesh.get_vertices(indexed='faces')
+    assert_array_equal([(0, 10), (0, 20), (0, 30)], mesh.get_bounds())
 
 
 run_tests_if_main()
