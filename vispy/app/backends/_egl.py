@@ -105,8 +105,7 @@ class ApplicationBackend(BaseApplicationBackend):
                 win._on_draw()
 
     def _vispy_run(self):
-        wins = _get_egl_windows()
-        while all(w._surface is not None for w in wins):
+        while _VP_EGL_ALL_WINDOWS:
             self._vispy_process_events()
         self._vispy_quit()  # to clean up
 
@@ -165,7 +164,12 @@ class CanvasBackend(BaseCanvasBackend):
             self._native_context = p.context.shared.ref._native_context
 
         self._surface = None
-        self._vispy_set_size(*p.size)
+        try:
+            self._vispy_set_size(*p.size)
+        except (ValueError, RuntimeError):
+            if p.context.shared.ref is self:
+                egl.eglDestroyContext(_EGL_DISPLAY, self._native_context)
+            raise
         _VP_EGL_ALL_WINDOWS.append(self)
 
         # Init
@@ -178,15 +182,25 @@ class CanvasBackend(BaseCanvasBackend):
             egl.eglDestroySurface(_EGL_DISPLAY, self._surface)
             self._surface = None
 
+    def _is_current(self):
+        return (self._surface is not None and
+                egl.eglGetCurrentSurface(egl.EGL_DRAW) == self._surface.value)
+
     def _vispy_set_size(self, w, h):
-        if self._surface is not None:
-            self._destroy_surface()
+        if self._native_context is None:
+            return
         attrib_list = (egl.EGL_WIDTH, w, egl.EGL_HEIGHT, h)
-        self._surface = egl.eglCreatePbufferSurface(_EGL_DISPLAY,
-                                                    self._native_config,
-                                                    attrib_list)
-        if self._surface == egl.EGL_NO_SURFACE:
-            raise RuntimeError('Could not create rendering surface')
+        surface = egl.eglCreatePbufferSurface(_EGL_DISPLAY, self._native_config,
+                                              attrib_list)
+        if self._is_current():
+            try:
+                egl.eglMakeCurrent(_EGL_DISPLAY, surface, surface,
+                                   self._native_context)
+            except RuntimeError:
+                egl.eglDestroySurface(_EGL_DISPLAY, surface)
+                raise
+        self._destroy_surface()
+        self._surface = surface
         self._size = (w, h)
         self._vispy_update()
 
@@ -224,7 +238,15 @@ class CanvasBackend(BaseCanvasBackend):
         self._needs_draw = True
 
     def _vispy_close(self):
+        if self._native_context is None:
+            return
+        if self._is_current():
+            egl.eglMakeCurrent(_EGL_DISPLAY, egl.EGL_NO_SURFACE,
+                               egl.EGL_NO_SURFACE, egl.EGL_NO_CONTEXT)
         self._destroy_surface()
+        egl.eglDestroyContext(_EGL_DISPLAY, self._native_context)
+        self._native_context = None
+        _VP_EGL_ALL_WINDOWS.remove(self)
 
     def _vispy_get_size(self):
         if self._surface is None:

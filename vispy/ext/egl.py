@@ -219,6 +219,9 @@ _lib.eglCreatePbufferSurface.argtypes = (c_void_p, c_void_p, _POINTER(_c_int))
 _lib.eglCreatePbufferSurface.restype = c_void_p
 _lib.eglCreateContext.argtypes = c_void_p, c_void_p, c_void_p, _POINTER(_c_int)
 _lib.eglCreateContext.restype = c_void_p
+_lib.eglGetCurrentSurface.argtypes = _c_int,
+_lib.eglGetCurrentSurface.restype = c_void_p
+_lib.eglDestroyContext.argtypes = (c_void_p,) * 2
 _lib.eglMakeCurrent.argtypes = (c_void_p,) * 4
 _lib.eglBindAPI.argtypes = _c_int,
 _lib.eglSwapBuffers.argtypes = (c_void_p,) * 2
@@ -293,7 +296,7 @@ def eglChooseConfig(display, attribList=DEFAULT_ATTRIB_LIST):
 
 
 def _check_res(res):
-    if res == EGL_NO_SURFACE:
+    if not res:
         e = eglGetError()
     else:
         return res
@@ -353,6 +356,17 @@ def eglMakeCurrent(display, draw, read, context):
     res = _lib.eglMakeCurrent(display, draw, read, context)
     if res == EGL_FALSE:
         raise RuntimeError('Could not make the context current.')
+
+
+def eglGetCurrentSurface(which):
+    """Return the current thread's draw or read surface handle, or None."""
+    return _lib.eglGetCurrentSurface(which)
+
+
+def eglDestroyContext(display, context):
+    """Destroy an EGL context."""
+    if _lib.eglDestroyContext(display, context) == EGL_FALSE:
+        raise RuntimeError('Could not destroy context')
 
 
 def eglBindAPI(api):
