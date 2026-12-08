@@ -416,6 +416,11 @@ _internalformats = dict([(enum.name, enum) for enum in _internalformats])
 # gets deleted, A gets bound to B.
 JUST_DELETED = 'JUST_DELETED'
 
+_ES_CONTEXT_MISMATCH = (
+    "The active OpenGL context is OpenGL ES, but VisPy is configured for "
+    "desktop OpenGL. For Qt on Wayland, see the VisPy FAQ on GLSL version 120."
+)
+
 
 # FUNC commands that set persistent OpenGL context state. Commands in the same
 # group can supersede one another, so the most recently applied command is
@@ -900,19 +905,14 @@ class GlirParser(BaseGlirParser):
 
     def _gl_initialize(self):
         """Deal with compatibility; desktop does not have sprites enabled by default. ES has."""
-        if '.es' in gl.current_backend.__name__:
-            pass  # ES2: no action required
-        else:
-            # Desktop, enable sprites
-            GL_VERTEX_PROGRAM_POINT_SIZE = 34370
-            GL_POINT_SPRITE = 34913
-            gl.glEnable(GL_VERTEX_PROGRAM_POINT_SIZE)
-            gl.glEnable(GL_POINT_SPRITE)
         if self.capabilities['max_texture_size'] is None:  # only do once
             self.capabilities['gl_version'] = gl.glGetParameter(gl.GL_VERSION)
             self.capabilities['max_texture_size'] = \
                 gl.glGetParameter(gl.GL_MAX_TEXTURE_SIZE)
-            this_version = self.capabilities['gl_version'].split(' ')
+            version = self.capabilities['gl_version']
+            if self.shader_compatibility == 'desktop' and version.startswith('OpenGL ES '):
+                logger.warning(_ES_CONTEXT_MISMATCH)
+            this_version = version.split(' ')
             if this_version[0] == "OpenGL":
                 # For OpenGL ES, the version string has the format:
                 # "OpenGL ES <version number> <vendor-specific information>"
@@ -928,6 +928,13 @@ class GlirParser(BaseGlirParser):
                     logger.warning('OpenGL version 2.1 or higher recommended, '
                                    'got %s. Some functionality may fail.'
                                    % self.capabilities['gl_version'])
+
+        if self.shader_compatibility == 'desktop':
+            # Desktop, enable sprites
+            GL_VERTEX_PROGRAM_POINT_SIZE = 34370
+            GL_POINT_SPRITE = 34913
+            gl.glEnable(GL_VERTEX_PROGRAM_POINT_SIZE)
+            gl.glEnable(GL_POINT_SPRITE)
 
 
 def glir_logger(parser_cls, file_or_filename):
@@ -1001,6 +1008,9 @@ class GlirShader(GlirObject):
         if not status:
             errors = gl.glGetShaderInfoLog(self._handle)
             errormsg = self._get_error(code, errors, 4)
+            version = self._parser.capabilities.get('gl_version') or ''
+            if convert == 'desktop' and version.startswith('OpenGL ES '):
+                errormsg += "\n" + _ES_CONTEXT_MISMATCH
             raise RuntimeError("Shader compilation error in %s:\n%s" %
                                (self._target, errormsg))
 
