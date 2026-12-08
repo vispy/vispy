@@ -96,6 +96,34 @@ useful if you want to keep all parts of your visualization contained in the
     if __name__ == '__main__' and sys.flags.interactive == 0:
         app.run()
 
+Basic Script in Jupyter
+-----------------------
+
+For an inline canvas, set up the ``jupyter_rfb`` backend as described in
+:doc:`../installation`. Select it before creating any VisPy canvases in the
+kernel. If you have already selected a different backend, restart the kernel
+first.
+
+Run the following in a notebook cell. Leave ``canvas`` as the last expression
+so Jupyter displays the widget. The notebook handles the event loop, so omit
+the standalone script's ``app.run()`` call.
+
+.. code-block:: python
+
+    from vispy import app, gloo
+
+    app.use_app('jupyter_rfb')
+    canvas = app.Canvas(keys='interactive')
+
+
+    @canvas.connect
+    def on_draw(event):
+        gloo.set_clear_color((0.2, 0.4, 0.6, 1.0))
+        gloo.clear()
+
+
+    canvas
+
 Create an OpenGL Program
 ------------------------
 
