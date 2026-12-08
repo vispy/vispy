@@ -336,6 +336,8 @@ def curve3_bezier(p1, p2, p3):
     x3, y3 = p3
     points = []
     _curve3_recursive_bezier(points, x1, y1, x2, y2, x3, y3)
+    if not points:  # straight line, only the endpoints are needed
+        points = [(x1, y1), (x3, y3)]
 
     dx, dy = points[0][0] - x1, points[0][1] - y1
     if (dx * dx + dy * dy) > 1e-10:
@@ -388,6 +390,8 @@ def curve4_bezier(p1, p2, p3, p4):
     x4, y4 = p4
     points = []
     _curve4_recursive_bezier(points, x1, y1, x2, y2, x3, y3, x4, y4)
+    if not points:  # straight line, only the endpoints are needed
+        points = [(x1, y1), (x4, y4)]
 
     dx, dy = points[0][0] - x1, points[0][1] - y1
     if (dx * dx + dy * dy) > 1e-10:
