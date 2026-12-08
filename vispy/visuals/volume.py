@@ -130,26 +130,55 @@ float rand(vec2 co)
     return fract(sin(dot(co.xy ,vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-float colorToVal(vec4 color)
+// The raw texture data is interpreted through three hooks, which subclasses
+// can replace (see e.g. ComplexVolumeVisual). They are called through the
+// plain functions below, so the render method snippets need no template
+// variables of their own.
+//   $toScalar: the scalar used to compare samples along the ray (mip, minip,
+//       attenuated_mip, iso threshold and gradient).
+//   $colormapInput: the colormap input (x, normalized by clim and gamma) and
+//       an opacity factor (y).
+//   $averageSample: transform (if any) applied to each sample before it is
+//       accumulated by the average method.
+
+float colorToScalar(vec4 color)
 {
     if (u_rgb_mode == 1)
         // perceptual luminance, a good approach to transform rgb into a single
         // value for things like gradient calculations in isosurface
         return dot(color.rgb, vec3(0.2126, 0.7152, 0.0722)) * color.a;
-    return color.r;
+    return $toScalar(color);
+}
+
+vec4 prepareAverageSample(vec4 color)
+{
+    return $averageSample(color);
 }
 
 vec4 applyColormap(vec4 color) {
-    // clim and gamma are applied identically in both modes: per channel for rgb
-    // data, and to the single (red) channel for scalar data.
-    color.rgb = clamp(color.rgb, min(clim.x, clim.y), max(clim.x, clim.y));
-    color.rgb = (color.rgb - clim.x) / (clim.y - clim.x);
-    color.rgb = pow(color.rgb, vec3(gamma));
     if (u_rgb_mode == 1) {
-        // no colormapping, the rgb values are used directly
+        // clim and gamma are applied per channel for rgb data
+        color.rgb = clamp(color.rgb, min(clim.x, clim.y), max(clim.x, clim.y));
+        color.rgb = (color.rgb - clim.x) / (clim.y - clim.x);
+        color.rgb = pow(color.rgb, vec3(gamma));
         return color;
     }
-    return $cmap(color.r);
+    // cmap_input and alpha modulation are mostly relevant for complex data
+    // (see ComplexVolumeVisual)
+    vec2 cmap_input = $colormapInput(color, clim, gamma);
+    vec4 mapped = $cmap(cmap_input.x);
+    mapped.a *= cmap_input.y;
+    return mapped;
+}
+
+vec4 brighterSample(vec4 color1, vec4 color2)
+{
+    if (u_rgb_mode == 1)
+        // rgb data does per-channel max
+        return max(color1, color2);
+    // use this mode's scalar to compare samples without mixing their values together
+    // like rgb does.
+    return (colorToScalar(color1) >= colorToScalar(color2)) ? color1 : color2;
 }
 
 
@@ -166,16 +195,16 @@ vec4 calculateColor(vec4 betterColor, vec3 loc, vec3 step)
     vec3 N; // normal
     color1 = $get_data(loc+vec3(-step[0],0.0,0.0) );
     color2 = $get_data(loc+vec3(step[0],0.0,0.0) );
-    N[0] = colorToVal(color1) - colorToVal(color2);
-    betterColor = max(max(color1, color2),betterColor);
+    N[0] = colorToScalar(color1) - colorToScalar(color2);
+    betterColor = brighterSample(brighterSample(color1, color2), betterColor);
     color1 = $get_data(loc+vec3(0.0,-step[1],0.0) );
     color2 = $get_data(loc+vec3(0.0,step[1],0.0) );
-    N[1] = colorToVal(color1) - colorToVal(color2);
-    betterColor = max(max(color1, color2),betterColor);
+    N[1] = colorToScalar(color1) - colorToScalar(color2);
+    betterColor = brighterSample(brighterSample(color1, color2), betterColor);
     color1 = $get_data(loc+vec3(0.0,0.0,-step[2]) );
     color2 = $get_data(loc+vec3(0.0,0.0,step[2]) );
-    N[2] = colorToVal(color1) - colorToVal(color2);
-    betterColor = max(max(color1, color2),betterColor);
+    N[2] = colorToScalar(color1) - colorToScalar(color2);
+    betterColor = brighterSample(brighterSample(color1, color2), betterColor);
     float gm = length(N); // gradient magnitude
     N = normalize(N);
 
@@ -292,7 +321,7 @@ void main() {
             {
                 // Get sample color
                 vec4 color = $get_data(loc);
-                float val = colorToVal(color);
+                float val = colorToScalar(color);
                 texture_sampled = true;
 
                 $in_loop
@@ -395,6 +424,31 @@ _RAYCASTING_SETUP_PLANE = """
     float start_depth = 0.0;
 """
 
+# default implementations of the data hooks for scalar data (see the comment
+# above colorToScalar in the fragment shader). These are overridden by
+# ComplexVolumeVisual
+_TO_SCALAR = """
+float red_to_scalar(vec4 color)
+{
+    return color.r;
+}
+"""
+
+_COLORMAP_INPUT = """
+vec2 red_to_colormap_input(vec4 color, vec2 clim, float gamma)
+{
+    float scalar = clamp(color.r, min(clim.x, clim.y), max(clim.x, clim.y));
+    scalar = (scalar - clim.x) / (clim.y - clim.x);
+    return vec2(pow(scalar, gamma), 1.0);
+}
+"""
+
+_AVERAGE_SAMPLE = """
+vec4 identity_sample(vec4 color)
+{
+    return color;
+}
+"""
 
 _MIP_SNIPPETS = dict(
     before_loop="""
@@ -428,7 +482,7 @@ _MIP_SNIPPETS = dict(
             vec4 maxcolor = $get_data(start_loc + step * float(maxi));
             for (int i=0; i<10; i++) {
                 vec4 scolor = $get_data(loc);
-                float val = colorToVal(scolor);
+                float val = colorToScalar(scolor);
                 if ( val > maxval) {
                     maxval = val;
                     maxcolor = scolor;
@@ -516,7 +570,7 @@ _MINIP_SNIPPETS = dict(
             vec4 mincolor = $get_data(start_loc + step * float(mini));
             for (int i=0; i<10; i++) {
                 vec4 scolor = $get_data(loc);
-                float val = colorToVal(scolor);
+                float val = colorToScalar(scolor);
                 if ( val < minval) {
                     minval = val;
                     mincolor = scolor;
@@ -588,7 +642,7 @@ _ISO_SNIPPETS = dict(
             vec3 iloc = loc - step;
             for (int i=0; i<10; i++) {
                 color = $get_data(iloc);
-                if (colorToVal(color) > u_threshold) {
+                if (colorToScalar(color) > u_threshold) {
                     color = calculateColor(color, iloc, dstep);
                     gl_FragColor = applyColormap(color);
 
@@ -620,7 +674,7 @@ _AVG_SNIPPETS = dict(
         // Incremental mean used for numerical stability
         n += 1;
         prev_meancolor = meancolor;
-        meancolor = prev_meancolor + (color - prev_meancolor) / n;
+        meancolor = prev_meancolor + (prepareAverageSample(color) - prev_meancolor) / n;
         """,
     after_loop="""
         gl_FragColor = applyColormap(meancolor);
@@ -858,7 +912,7 @@ class VolumeVisual(Visual):
         interpolation_methods = interpolation_methods + ('bicubic',)
         return interpolation_methods, interpolation_fun
 
-    def _create_texture(self, texture_format, data):
+    def _create_texture(self, texture_format, data, **texture_kwargs):
         if texture_format is not None:
             tex_cls = GPUScaledTextured3D
         else:
@@ -875,7 +929,7 @@ class VolumeVisual(Visual):
         # creates a placeholder texture that will be resized later on.
         return tex_cls(data, interpolation=texture_interpolation,
                        internalformat=texture_format,
-                       wrapping='clamp_to_edge')
+                       wrapping='clamp_to_edge', **texture_kwargs)
 
     def set_data(self, vol, clim=None, copy=True):
         """Set the volume data.
@@ -900,11 +954,11 @@ class VolumeVisual(Visual):
         # Check volume
         if not isinstance(vol, np.ndarray):
             raise ValueError('Volume visual needs a numpy array.')
-        if not ((vol.ndim == 3) or (vol.ndim == 4 and vol.shape[-1] in (1, 3, 4))):
-            raise ValueError(
-                'Volume visual needs a 3D array or a 4D array with '
-                '1, 3, or 4 channels in the last dimension.'
+        if np.iscomplexobj(vol):
+            raise TypeError(
+                "Complex data types not supported. Please use 'ComplexVolume' instead"
             )
+        self._check_volume_shape(vol)
         if isinstance(self._texture, GPUScaledTextured3D):
             copy = False
 
@@ -926,6 +980,13 @@ class VolumeVisual(Visual):
             self._vol_shape = shape
             self._need_vertex_update = True
         self._vol_shape = shape
+
+    def _check_volume_shape(self, vol):
+        if not ((vol.ndim == 3) or (vol.ndim == 4 and vol.shape[-1] in (1, 3, 4))):
+            raise ValueError(
+                'Volume visual needs a 3D array or a 4D array with '
+                f'1, 3, or 4 channels in the last dimension. Got {vol.shape}.'
+            )
 
     @property
     def rendering_methods(self):
@@ -1110,6 +1171,24 @@ class VolumeVisual(Visual):
     @property
     def _in_loop_snippet(self):
         return self._rendering_methods[self.method]['in_loop']
+
+    @property
+    def _to_scalar_snippet(self):
+        return Function(_TO_SCALAR)
+
+    @property
+    def _colormap_input_snippet(self):
+        return Function(_COLORMAP_INPUT)
+
+    @property
+    def _average_sample_snippet(self):
+        return Function(_AVERAGE_SAMPLE)
+
+    def _set_data_hooks(self):
+        """Set the shader hooks that interpret the raw (non-rgb) texture data."""
+        self.shared_program.frag['toScalar'] = self._to_scalar_snippet
+        self.shared_program.frag['colormapInput'] = self._colormap_input_snippet
+        self.shared_program.frag['averageSample'] = self._average_sample_snippet
 
     @property
     def _after_loop_snippet(self):
@@ -1433,3 +1512,4 @@ class VolumeVisual(Visual):
 
         if self._need_interpolation_update:
             self._build_interpolation()
+            self._set_data_hooks()

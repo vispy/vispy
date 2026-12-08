@@ -334,6 +334,24 @@ def test_colormap():
         assert colors.rgba.max() <= 1
 
 
+def test_colormap_cyclic():
+    """Test the cyclic hue colormaps."""
+    from vispy.color.colormap import HSL, HSLuv
+    for cls in (HSL, HSLuv):
+        # by default, the colors are ncolors distinct hues
+        cmap = cls(ncolors=6)
+        assert len(cmap.colors) == 6
+        assert not np.allclose(cmap[0.].rgba, cmap[1.].rgba)
+        # cyclic colormaps close the loop
+        cmap = cls(ncolors=6, cyclic=True)
+        assert len(cmap.colors) == 7
+        assert_allclose(cmap[0.].rgba, cmap[1.].rgba)
+        assert_allclose(cmap.colors[:6].rgba, cls(ncolors=6).colors.rgba)
+
+    cmap = get_colormap('phase')
+    assert_allclose(cmap[0.].rgba, cmap[1.].rgba)
+
+
 def test_normalize():
     """Test the _normalize() function."""
     from vispy.color.colormap import _normalize

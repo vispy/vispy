@@ -443,7 +443,13 @@ class ImageVisual(Visual):
             return
         else:
             # shortcut so we don't have to rebuild the whole color transform
-            self.shared_program.frag['color_transform'][1]['clim'] = norm_clims
+            self._set_colortransform_param('clim', norm_clims)
+
+    def _set_colortransform_param(self, name, value):
+        """Update 'clim' or 'gamma' in the current color transform without rebuilding it."""
+        # the color transform is a FunctionChain: [to_luminance, clim, gamma, ...]
+        index = {'clim': 1, 'gamma': 2}[name]
+        self.shared_program.frag['color_transform'][index][name] = value
 
     @property
     def cmap(self):
@@ -469,7 +475,7 @@ class ImageVisual(Visual):
         self._gamma = float(value)
         # shortcut so we don't have to rebuild the color transform
         if not self._need_colortransform_update:
-            self.shared_program.frag['color_transform'][2]['gamma'] = self._gamma
+            self._set_colortransform_param('gamma', self._gamma)
         self.update()
 
     @property
@@ -656,7 +662,7 @@ class ImageVisual(Visual):
             self._need_colortransform_update = True
         elif new_cl and not self._need_colortransform_update:
             # shortcut so we don't have to rebuild the whole color transform
-            self.shared_program.frag['color_transform'][1]['clim'] = self._texture.clim_normalized
+            self._set_colortransform_param('clim', self._texture.clim_normalized)
         self._need_texture_upload = False
 
     def _compute_bounds(self, axis, view):
