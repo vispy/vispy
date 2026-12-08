@@ -192,9 +192,13 @@ class Rect(object):
             True if the point is within the rectangle.
         """
         # width or height may be negative, e.g. for a flipped Rect
-        left, right = sorted((self.left, self.right))
-        bottom, top = sorted((self.bottom, self.top))
-        return left <= x <= right and bottom <= y <= top
+        left = self.left
+        right = self.right
+        contains_x = left <= x <= right if left < right else right <= x <= left
+        bottom = self.bottom
+        top = self.top
+        contains_y = bottom <= y <= top if bottom < top else top <= y <= bottom
+        return contains_x and contains_y
 
     def __repr__(self):
         return "<Rect (%g, %g) (%g, %g)>" % (self.pos + self.size)
