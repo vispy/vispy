@@ -9,7 +9,10 @@ from ..util.wrappers import run_subprocess
 
 fc = util.find_library('fontconfig')
 if fc is None:
-    raise ImportError('fontconfig not found')
+    raise ImportError(
+        'Fontconfig library not found. Install Fontconfig from your system '
+        'package manager before importing VisPy.'
+    )
 fontconfig = cdll.LoadLibrary(fc)
 
 FC_FAMILY = 'family'.encode('ASCII')
