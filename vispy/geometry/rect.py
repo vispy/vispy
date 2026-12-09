@@ -191,8 +191,14 @@ class Rect(object):
         contains : bool
             True if the point is within the rectangle.
         """
-        return (x >= self.left and x <= self.right and
-                y >= self.bottom and y <= self.top)
+        # width or height may be negative, e.g. for a flipped Rect
+        left = self.left
+        right = self.right
+        contains_x = left <= x <= right if left < right else right <= x <= left
+        bottom = self.bottom
+        top = self.top
+        contains_y = bottom <= y <= top if bottom < top else top <= y <= bottom
+        return contains_x and contains_y
 
     def __repr__(self):
         return "<Rect (%g, %g) (%g, %g)>" % (self.pos + self.size)

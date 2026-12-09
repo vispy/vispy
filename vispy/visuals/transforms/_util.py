@@ -43,7 +43,11 @@ def arg_to_array(func):
         value : object
             The return value of the function.
         """
-        return func(self, np.array(arg), *args, **kwargs)
+        arg = np.array(arg)
+        if arg.dtype.kind in 'biu':
+            # integer coordinates would truncate the mapped values
+            arg = arg.astype(np.float64)
+        return func(self, arg, *args, **kwargs)
     return fn
 
 

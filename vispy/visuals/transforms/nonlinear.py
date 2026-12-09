@@ -304,7 +304,7 @@ class MagnifyTransform(BaseTransform):
         m = self.mag
         r1, r2 = self.radii
 
-        xm = np.empty(x.shape, dtype=x.dtype)
+        xm = np.empty(x.shape, dtype=np.result_type(x.dtype, np.float32))
 
         dx = (x - c)
         dist = (((dx**2).sum(axis=-1)) ** 0.5)[..., np.newaxis]
