@@ -208,6 +208,16 @@ def test_merge_three_identical_points():
     np.testing.assert_array_equal(t.edges, [[0, 1], [1, 2], [2, 3], [3, 0]])
 
 
+def test_merge_duplicate_points_with_negative_index():
+    # The last point's index after merging is 128, which won't fit in int8.
+    pts = np.arange(260).reshape(130, 2)
+    pts[1] = pts[0]
+    t = T(pts, np.array([[0, -1]], dtype=np.int8))
+    t._merge_duplicate_points()
+
+    np.testing.assert_array_equal(t.pts[t.edges[0]], pts[[0, -1]])
+
+
 def test_initialize():
     # check points are correctly sorted
     # check artificial points are outside bounds of all others

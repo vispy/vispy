@@ -619,7 +619,11 @@ class Triangulation(object):
             order = np.argsort(first)
             self.pts = self.pts[first[order]]
             old_to_new = np.argsort(order)[inverse.ravel()]
-            self.edges = old_to_new[self.edges].astype(self.edges.dtype, copy=False)
+            edges = old_to_new[self.edges]
+            # A negative index can map to a positive value too large for its dtype.
+            if edges.max(initial=0) <= np.iinfo(self.edges.dtype).max:
+                edges = edges.astype(self.edges.dtype, copy=False)
+            self.edges = edges
 
         # remove zero-length edges
         mask = self.edges[:, 0] != self.edges[:, 1]
