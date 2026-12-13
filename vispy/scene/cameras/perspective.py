@@ -55,6 +55,9 @@ class PerspectiveCamera(BaseCamera):
         event : instance of Event
             The event.
         """
+        if event.handled or not self.interactive:
+            return
+
         BaseCamera.viewbox_mouse_event(self, event)
         if event.type == 'mouse_wheel':
             s = 1.1 ** - event.delta[1]
