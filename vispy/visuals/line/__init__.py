@@ -4,3 +4,4 @@
 
 from .line import LineVisual  # noqa
 from .arrow import ArrowVisual  # noqa
+from .projected_line import ProjectedLineVisual  # noqa
