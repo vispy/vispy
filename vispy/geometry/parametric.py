@@ -46,9 +46,9 @@ def surface(func, umin=0, umax=2 * np.pi, ucount=64, urepeat=1.0,
             indices.append(i * (vcount) + j)
             indices.append(i * (vcount) + j + 1)
             indices.append(i * (vcount) + j + vcount + 1)
-            indices.append(i * (vcount) + j + vcount)
-            indices.append(i * (vcount) + j + vcount + 1)
             indices.append(i * (vcount) + j)
+            indices.append(i * (vcount) + j + vcount + 1)
+            indices.append(i * (vcount) + j + vcount)
     indices = np.array(indices, dtype=itype)
     vertices["normal"] = normals(vertices["position"],
                                  indices.reshape(len(indices)//3, 3))
