@@ -112,6 +112,7 @@ class MeshVisual(Visual):
         self._vertices = VertexBuffer(np.zeros((0, 3), dtype=np.float32))
         self._cmap = CubeHelixColormap()
         self._clim = 'auto'
+        self._null_color_transform = Function('vec4 pass(vec4 color) { return color; }')
 
         # Uniform color
         self._color = Color(color)
@@ -280,7 +281,6 @@ class MeshVisual(Visual):
     def _build_color_transform(self, colors):
         # Eventually this could be de-duplicated with visuals/image.py, which does
         # something similar (but takes a ``color`` instead of ``float``)
-        null_color_transform = 'vec4 pass(vec4 color) { return color; }'
         clim_func = 'float cmap(float val) { return (val - $cmin) / ($cmax - $cmin); }'
         if colors.ndim == 2 and colors.shape[1] == 1:
             fun = Function(clim_func)
@@ -288,7 +288,7 @@ class MeshVisual(Visual):
             fun['cmax'] = self._clim_values[1]
             fun = FunctionChain(None, [fun, Function(self.cmap.glsl_map)])
         else:
-            fun = Function(null_color_transform)
+            fun = self._null_color_transform
         return fun
 
     @staticmethod
