@@ -5,6 +5,7 @@ import numpy as np
 from numpy.testing import assert_array_equal, assert_allclose
 
 from vispy.testing import run_tests_if_main
+from vispy.geometry.parametric import surface
 from vispy.geometry import (create_box, create_cube, create_cylinder,
                             create_sphere, create_plane, create_grid_mesh,
                             MeshData)
@@ -92,6 +93,18 @@ def test_grid_mesh():
     mesh_c = MeshData(vertices=verts_c, faces=faces_c)
     assert np.all(mesh_c.get_face_normals()[:, 1] > 0)
     assert np.all(mesh_c.get_vertex_normals()[:, 1] > 0)
+
+
+def test_parametric_surface_normals():
+    """Both triangles of each cell should contribute to the surface normal."""
+    vertices, indices = surface(lambda u, v: (u, v, u * v),
+                                umin=-1, umax=1, ucount=2,
+                                vmin=-1, vmax=1, vcount=2)
+    triangles = vertices['position'][indices.reshape(-1, 3)]
+    edges = triangles[:, 1:] - triangles[:, :1]
+    assert np.all(np.cross(edges[:, 0], edges[:, 1])[:, 2] < 0)
+    # At the saddle point the six incident faces balance in x and y.
+    assert_allclose(vertices['normal'][4], [0, 0, -1], atol=1e-6)
 
 
 run_tests_if_main()

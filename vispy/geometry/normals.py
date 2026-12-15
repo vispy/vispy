@@ -68,9 +68,8 @@ def normals(vertices, indices):
     L[L == 0] = 1.0  # prevent divide-by-zero
     N /= L[:, np.newaxis]
     normals = np.zeros_like(vertices)
-    normals[indices[:, 0]] += N
-    normals[indices[:, 1]] += N
-    normals[indices[:, 2]] += N
+    # A vertex can occur more than once in the same column of indices.
+    np.add.at(normals, indices, N[:, None, :])
     L = np.sqrt(np.sum(normals*normals, axis=1))
     L[L == 0] = 1.0
     normals /= L[:, np.newaxis]
