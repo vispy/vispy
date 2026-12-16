@@ -64,6 +64,21 @@ def test_wavefront_non_triangular():
     assert lines[-2].startswith('f 2 1 8 7 6 4')
 
 
+def test_wavefront_gzip_and_case():
+    """Test that write_mesh infers OBJ for the names read_mesh reads as OBJ"""
+    vertices = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]])
+    faces = np.array([[0, 1, 2]])
+    for name in ('temp.obj.gz', 'TEMP.OBJ', 'TEMP.OBJ.GZ'):
+        fname_out = op.join(temp_dir, name)
+        write_mesh(fname_out, vertices, faces, None, None, overwrite=True)
+        out_vertices, out_faces, _, _ = read_mesh(fname_out)
+        assert_allclose(out_vertices, vertices)
+        assert_array_equal(out_faces, faces)
+    # a gzipped file of another format is not written as OBJ
+    assert_raises(ValueError, write_mesh, op.join(temp_dir, 'temp.vtk.gz'),
+                  vertices, faces, None, None, overwrite=True)
+
+
 def test_meshio():
     """Test meshio i/o"""
     vertices = np.array([[0.0, 0.0, 0.0],
