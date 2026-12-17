@@ -119,4 +119,27 @@ def test_turntable_gesture_zoom():
         assert view.camera.scale_factor == 2 * initial_scale_factor
 
 
+@requires_application()
+@pytest.mark.parametrize('camera', ['perspective', 'turntable', 'arcball', 'fly'])
+def test_ignored_mouse_wheel(camera):
+    """Test that handled events and non-interactive cameras don't zoom."""
+    with TestingCanvas(size=(120, 200)) as canvas:
+        view = canvas.central_widget.add_view(camera=camera)
+        view.camera.scale_factor = 1
+
+        view.camera.interactive = False
+        canvas.events.mouse_wheel(pos=(60, 100), delta=(0, 1))
+        assert view.camera.scale_factor == 1
+
+        view.camera.interactive = True
+        handle = view.events.mouse_wheel.connect(
+            lambda event: setattr(event, 'handled', True), position='first')
+        canvas.events.mouse_wheel(pos=(60, 100), delta=(0, 1))
+        assert view.camera.scale_factor == 1
+
+        view.events.mouse_wheel.disconnect(handle)
+        canvas.events.mouse_wheel(pos=(60, 100), delta=(0, 1))
+        assert view.camera.scale_factor < 1
+
+
 run_tests_if_main()
