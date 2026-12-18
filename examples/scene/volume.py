@@ -104,8 +104,8 @@ def on_mouse_move(event):
         axis.transform.reset()
 
         axis.transform.rotate(cam2.roll, (0, 0, 1))
-        axis.transform.rotate(cam2.elevation, (1, 0, 0))
         axis.transform.rotate(cam2.azimuth, (0, 1, 0))
+        axis.transform.rotate(cam2.elevation, (1, 0, 0))
 
         axis.transform.scale((50, 50, 0.001))
         axis.transform.translate((50., 50.))
