@@ -31,3 +31,17 @@ from vispy.geometry import Rect
 )
 def test_rect_contains(rect, point, expected):
     assert rect.contains(*point) is expected
+
+
+@pytest.mark.parametrize("flip_x", [False, True])
+@pytest.mark.parametrize("flip_y", [False, True])
+@pytest.mark.parametrize(
+    ("padding", "expected"),
+    [
+        (2, Rect(3, 5, 6, 16)),
+        (-2, Rect(-1, 1, 14, 24)),
+    ],
+)
+def test_rect_padded(flip_x, flip_y, padding, expected):
+    rect = Rect(1, 3, 10, 20).flipped(x=flip_x, y=flip_y)
+    assert rect.padded(padding) == expected.flipped(x=flip_x, y=flip_y)
