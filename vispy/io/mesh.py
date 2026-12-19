@@ -36,9 +36,9 @@ def read_mesh(fname):
     if fmt == '.gz':
         fmt = op.splitext(op.splitext(fname)[0])[1].lower()
 
-    if fmt in ('.obj'):
+    if fmt == '.obj':
         return WavefrontReader.read(fname)
-    elif fmt in ('.stl'):
+    elif fmt == '.stl':
         file_obj = open(fname, mode='rb')
         mesh = load_stl(file_obj)
         vertices = mesh['vertices']

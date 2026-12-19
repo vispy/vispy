@@ -2,6 +2,7 @@
 # Copyright (c) Vispy Development Team. All Rights Reserved.
 # Distributed under the (new) BSD License. See LICENSE.txt for more info.
 import numpy as np
+import pytest
 from os import path as op
 from numpy.testing import assert_allclose, assert_array_equal
 
@@ -82,6 +83,15 @@ def test_meshio():
 
     assert np.all(np.abs(out_vertices - vertices) < 1.0e-14)
     assert np.all(out_faces == faces)
+
+
+@pytest.mark.parametrize('filename', ['mesh', 'mesh.ob', 'mesh.st', 'mesh.gz'])
+def test_read_mesh_rejects_partial_extension_matches(tmp_path, filename):
+    """Test that partial substrings of '.obj'/'.stl' do not dispatch to OBJ/STL readers."""
+    fname = tmp_path / filename
+    fname.write_bytes(b'not a mesh')
+    with pytest.raises(ValueError, match='read_mesh does not understand format'):
+        read_mesh(str(fname))
 
 
 def _slow_calculate_normals(rr, tris):
