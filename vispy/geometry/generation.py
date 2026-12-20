@@ -171,6 +171,9 @@ def create_plane(width=1, height=1, width_segments=1, height_segments=1,
         shift, neutral_axis = 0, 2
 
     sign = -1 if '-' in direction else 1
+    if sign < 0:
+        # keep the winding in line with the flipped normals
+        faces[:, [1, 2]] = faces[:, [2, 1]]
 
     positions = np.roll(positions, shift, -1)
     normals = np.roll(normals, shift, -1) * sign
@@ -498,6 +501,8 @@ def create_cylinder(rows, cols, radius=[1.0, 1.0], length=1.0, offset=False):
         start = row * cols * 2
         faces[start:start+cols] = rowtemplate1 + row * cols
         faces[start+cols:start+(cols*2)] = rowtemplate2 + row * cols
+    # the theta sweep runs clockwise: reverse the winding to face outward
+    faces[:, [1, 2]] = faces[:, [2, 1]]
 
     return MeshData(vertices=verts, faces=faces)
 
@@ -537,6 +542,8 @@ def create_cone(cols, radius=1.0, length=1.0):
         faces[pos, :-1] = template + pos
     faces[:, 2] = cols
     faces[-1, 1] = 0
+    # the theta sweep runs clockwise: reverse the winding to face outward
+    faces[:, [1, 2]] = faces[:, [2, 1]]
 
     return MeshData(vertices=verts, faces=faces)
 

@@ -47,6 +47,49 @@ def test_cylinder():
     assert_allclose(radii, np.ones_like(radii) * 10)
 
 
+def _winding_dots(mesh, outward):
+    """Dot products of face normals with an outward direction per face."""
+    verts, faces = mesh.get_vertices(), mesh.get_faces()
+    normals = mesh.get_face_normals()
+    dots = np.einsum('ij,ij->i', normals, outward(verts[faces].mean(axis=1)))
+    # zero-area faces (the cylinder seam) have no normal
+    return dots[np.linalg.norm(normals, axis=1) > 1e-12]
+
+
+def test_primitive_winding_outward():
+    """Test that the triangles of closed primitives face outward."""
+    from vispy.geometry import create_cone, create_arrow
+
+    def radial(centroids):
+        return np.column_stack((centroids[:, :2], np.zeros(len(centroids))))
+
+    meshes = {'cylinder': create_cylinder(5, 12),
+              'frustum': create_cylinder(5, 12, radius=[1., 2.]),
+              'cone': create_cone(12), 'arrow': create_arrow(5, 12)}
+    for name, mesh in meshes.items():
+        assert np.all(_winding_dots(mesh, radial) > 0), name
+
+    def center(centroids):
+        return centroids
+
+    for segments in (1, 2, 3):
+        vertices, faces, _ = create_box(1, 1, 1, segments, segments, segments)
+        mesh = MeshData(vertices=vertices['position'], faces=faces)
+        assert np.all(_winding_dots(mesh, center) > 0), f'box {segments}'
+    mesh = create_sphere(method='cube')
+    assert np.all(_winding_dots(mesh, center) > 0), 'cube sphere'
+
+
+def test_plane_winding_matches_normal():
+    """Test that the winding of each plane direction follows its normal."""
+    for direction in ('-x', '+x', '-y', '+y', '-z', '+z'):
+        vertices, faces, _ = create_plane(2, 2, 2, 2, direction=direction)
+        tri = vertices['position'][faces]
+        winding = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        stored = vertices['normal'][faces[:, 0]]
+        assert np.all(np.einsum('ij,ij->i', winding, stored) > 0), direction
+
+
 def test_plane():
     """Test plane function"""
     vertices, filled, outline = create_plane()
