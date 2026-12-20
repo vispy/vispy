@@ -82,7 +82,7 @@ def _hsv_to_rgb(hsvs):
     for hsv in hsvs:
         c = hsv[1] * hsv[2]
         m = hsv[2] - c
-        hp = hsv[0] / 60
+        hp = (hsv[0] / 60) % 6
         x = c * (1 - abs(hp % 2 - 1))
         if 0 <= hp < 1:
             r, g, b = c, x, 0

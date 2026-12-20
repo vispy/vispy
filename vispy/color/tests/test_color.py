@@ -215,6 +215,13 @@ def test_color_conversion():
         assert_allclose(c.rgb, rgb, atol=1e-4, rtol=1e-4)
 
 
+def test_hsv_hue_wraps():
+    """Test that hues outside [0, 360) wrap around"""
+    for hue in (-30, 390, 720):
+        assert_allclose(_hsv_to_rgb([[hue, 1, 1]]),
+                        _hsv_to_rgb([[hue % 360, 1, 1]]), atol=1e-6)
+
+
 def test_color_conversion_alpha():
     """Test that color conversions keep an alpha column"""
     rgba = np.array([[1., 0., 0., 0.25], [0.2, 0.4, 0.6, 0.5]])
