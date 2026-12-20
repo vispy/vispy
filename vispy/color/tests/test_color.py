@@ -32,6 +32,24 @@ def test_color():
     assert_array_equal(x.rgba, [0.]*4)
 
 
+def test_color_rounding():
+    """Test that hex and RGBA round to the nearest 8-bit value like RGB"""
+    x = Color((0.5, 0.5, 0.5, 0.5))
+    assert_array_equal(x.RGBA, [128] * 4)
+    assert_equal(x.hex, '#808080')
+    assert_equal(Color((0.999, 0, 0)).hex, '#ff0000')
+    colors = ColorArray(np.random.RandomState(0).rand(100, 3))
+    assert_array_equal(colors.RGBA[:, :3], colors.RGB)
+    expected = ['#%02x%02x%02x' % tuple(rgb) for rgb in colors.RGB]
+    assert_array_equal(colors.hex, expected)
+    # ColorArray.__setitem__ does not check the range, so slightly invalid
+    # values are clipped instead of wrapping around
+    colors = ColorArray([(0, 0, 0)])
+    colors[0] = (1.003, -0.003, 0.5, 1)
+    assert_array_equal(colors.RGBA[0], [255, 0, 128, 255])
+    assert_equal(colors.hex[0], '#ff0080')
+
+
 def test_color_array():
     """Basic tests for ColorArray class"""
     x = ColorArray(['r', 'g', 'b'])

@@ -250,7 +250,7 @@ class ColorArray(object):
     @property
     def RGBA(self):
         """Nx4 array of RGBA uint8s"""
-        return (self._rgba * 255).astype(np.uint8)
+        return np.round(np.clip(self._rgba, 0, 1) * 255).astype(np.uint8)
 
     @RGBA.setter
     def RGBA(self, val):
