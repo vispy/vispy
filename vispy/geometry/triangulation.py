@@ -611,35 +611,19 @@ class Triangulation(object):
             self.edges = np.append(self.edges, add_edges, axis=0)
 
     def _merge_duplicate_points(self):
-        # generate a list of all pairs (i,j) of identical points
-        dups = []
-        for i in range(self.pts.shape[0]-1):
-            test_pt = self.pts[i:i+1]
-            comp_pts = self.pts[i+1:]
-            eq = test_pt == comp_pts
-            eq = eq[:, 0] & eq[:, 1]
-            for j in np.argwhere(eq)[:, 0]:
-                dups.append((i, i+1+j))
-
-        dups_arr = np.array(dups)
-        # remove duplicate points
-        pt_mask = np.ones(self.pts.shape[0], dtype=bool)
-        for i, inds in enumerate(dups_arr):
-            # remove j from points
-            # (note we pull the index from the original dups instead of
-            # dups_arr because the indexes in pt_mask do not change)
-            pt_mask[dups[i][1]] = False
-
-            i, j = inds
-
-            # rewrite edges to use i instead of j
-            self.edges[self.edges == j] = i
-
-            # decrement all point indexes > j
-            self.edges[self.edges > j] -= 1
-            dups_arr[dups_arr > j] -= 1
-
-        self.pts = self.pts[pt_mask]
+        _, first, inverse = np.unique(self.pts, axis=0, return_index=True,
+                                      return_inverse=True)
+        if len(first) < len(self.pts):
+            # np.unique sorts the points. Restore their order of first
+            # occurrence and remap each original edge endpoint only once.
+            order = np.argsort(first)
+            self.pts = self.pts[first[order]]
+            old_to_new = np.argsort(order)[inverse.ravel()]
+            edges = old_to_new[self.edges]
+            # A negative index can map to a positive value too large for its dtype.
+            if edges.max(initial=0) <= np.iinfo(self.edges.dtype).max:
+                edges = edges.astype(self.edges.dtype, copy=False)
+            self.edges = edges
 
         # remove zero-length edges
         mask = self.edges[:, 0] != self.edges[:, 1]

@@ -198,6 +198,26 @@ def test_merge_duplicate_points():
     assert np.all(t.edges == edges)
 
 
+def test_merge_three_identical_points():
+    pts = np.array([[0, 0], [4, 0], [0, 0], [4, 4], [0, 0], [0, 4]])
+    edges = np.array([[0, 1], [1, 3], [3, 5], [5, 4], [4, 2]])
+    t = T(pts, edges)
+    t._merge_duplicate_points()
+
+    np.testing.assert_array_equal(t.pts, pts[[0, 1, 3, 5]])
+    np.testing.assert_array_equal(t.edges, [[0, 1], [1, 2], [2, 3], [3, 0]])
+
+
+def test_merge_duplicate_points_with_negative_index():
+    # The last point's index after merging is 128, which won't fit in int8.
+    pts = np.arange(260).reshape(130, 2)
+    pts[1] = pts[0]
+    t = T(pts, np.array([[0, -1]], dtype=np.int8))
+    t._merge_duplicate_points()
+
+    np.testing.assert_array_equal(t.pts[t.edges[0]], pts[[0, -1]])
+
+
 def test_initialize():
     # check points are correctly sorted
     # check artificial points are outside bounds of all others
@@ -518,13 +538,15 @@ def test_triangulate_triangle():
     _assert_triangle_pts_in_input(t, pts)
 
 
-def test_triangulate_square():
+@pytest.mark.parametrize('repeats', [1, 2, 3])
+def test_triangulate_square(repeats):
     pts = np.array([
         [4, 4],
         [1, 4],
         [1, 2],
         [4, 2],
     ])
+    pts = np.repeat(pts, [1, repeats, 1, 1], axis=0)
     t = _triangulation_from_points(pts)
 
     t.triangulate()
