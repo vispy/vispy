@@ -183,8 +183,8 @@ class WavefrontReader(object):
     def _calculate_normals(self):
         vertices, faces = self._vertices, self._faces
         if faces is None:
-            # ensure it's always 2D so we can use our methods
-            faces = np.arange(0, vertices.size, dtype=np.uint32)[:, np.newaxis]
+            # no triangles, so every vertex gets a zero normal
+            faces = np.empty((0, 3), dtype=np.uint32)
         normals = _calculate_normals(vertices, faces)
         return normals
 

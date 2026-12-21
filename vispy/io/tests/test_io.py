@@ -84,6 +84,18 @@ def test_meshio():
     assert np.all(out_faces == faces)
 
 
+def test_wavefront_vertices_only():
+    """Test reading an OBJ file that has vertices but no faces"""
+    fname_out = op.join(temp_dir, 'points.obj')
+    with open(fname_out, 'w') as fid:
+        fid.write('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\n')
+    vertices, faces, normals, texcoords = read_mesh(fname_out)
+    assert_allclose(vertices, [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    assert_equal(faces, None)
+    assert_array_equal(normals, np.zeros((4, 3)))
+    assert_equal(texcoords, None)
+
+
 def _slow_calculate_normals(rr, tris):
     """Efficiently compute vertex normals for triangulated surface"""
     # first, compute triangle normals
