@@ -132,8 +132,10 @@ class Rect(object):
         rect : instance of Rect
             The padded rectangle.
         """
-        return Rect(pos=(self.pos[0]+padding, self.pos[1]+padding),
-                    size=(self.size[0]-2*padding, self.size[1]-2*padding))
+        dx = -padding if self.width < 0 else padding
+        dy = -padding if self.height < 0 else padding
+        return Rect(pos=(self.left + dx, self.bottom + dy),
+                    size=(self.width - 2 * dx, self.height - 2 * dy))
 
     def normalized(self):
         """Return a Rect covering the same area, but with height and width
