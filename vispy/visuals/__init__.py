@@ -26,7 +26,7 @@ from .instanced_mesh import InstancedMeshVisual  # noqa
 from .isocurve import IsocurveVisual  # noqa
 from .isoline import IsolineVisual  # noqa
 from .isosurface import IsosurfaceVisual  # noqa
-from .line import LineVisual, ArrowVisual  # noqa
+from .line import LineVisual, ArrowVisual, ProjectedLineVisual  # noqa
 from .linear_region import LinearRegionVisual  # noqa
 from .line_plot import LinePlotVisual  # noqa
 from .markers import MarkersVisual  # noqa
