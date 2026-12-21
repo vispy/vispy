@@ -95,7 +95,10 @@ def write_mesh(fname, vertices, faces, normals, texcoords, name='',
         raise IOError('file "%s" exists, use overwrite=True' % fname)
 
     if format is None:
-        format = os.path.splitext(fname)[1][1:]
+        if fname.lower().endswith(('.obj', '.obj.gz')):
+            format = 'obj'
+        else:
+            format = os.path.splitext(fname)[1][1:]
 
     # Check format
     if format == 'obj':
