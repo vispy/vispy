@@ -737,6 +737,16 @@ class SingleHue(Colormap):
         super(SingleHue, self).__init__(colors)
 
 
+def _evenly_spaced_hues(ncolors, hue_start, cyclic):
+    hues = np.linspace(0, 360, ncolors + 1)
+    if not cyclic:
+        # the 360 endpoint is left out, since it is the same hue as 0
+        hues = hues[:-1]
+    hues += hue_start
+    hues %= 360
+    return hues
+
+
 class HSL(Colormap):
     """A colormap which is defined by n evenly spaced points in a circular color space.
 
@@ -765,13 +775,16 @@ class HSL(Colormap):
         be 'zero'.
         If 'linear', ncontrols = ncolors (one color per control point).
         If 'zero', ncontrols = ncolors+1 (one color per bin).
+    cyclic : bool, optional
+        If True, the first color is repeated at the end, so that the
+        colormap wraps around continuously.
+        Only meaningful with 'linear' interpolation, where it adds a
+        control point (ncontrols = ncolors + 1).
     """
 
     def __init__(self, ncolors=6, hue_start=0, saturation=1.0, value=1.0,
-                 controls=None, interpolation='linear'):
-        hues = np.linspace(0, 360, ncolors + 1)[:-1]
-        hues += hue_start
-        hues %= 360
+                 controls=None, interpolation='linear', cyclic=False):
+        hues = _evenly_spaced_hues(ncolors, hue_start, cyclic)
 
         colors = ColorArray([(hue, saturation, value) for hue in hues],
                             color_space='hsv')
@@ -805,6 +818,11 @@ class HSLuv(Colormap):
         be 'zero'.
         If 'linear', ncontrols = ncolors (one color per control point).
         If 'zero', ncontrols = ncolors+1 (one color per bin).
+    cyclic : bool, optional
+        If True, the first color is repeated at the end, so that the
+        colormap wraps around continuously.
+        Only meaningful with 'linear' interpolation, where it adds a
+        control point (ncontrols = ncolors + 1).
 
     Notes
     -----
@@ -812,10 +830,8 @@ class HSLuv(Colormap):
     """
 
     def __init__(self, ncolors=6, hue_start=0, saturation=1.0, value=0.7,
-                 controls=None, interpolation='linear'):
-        hues = np.linspace(0, 360, ncolors + 1)[:-1]
-        hues += hue_start
-        hues %= 360
+                 controls=None, interpolation='linear', cyclic=False):
+        hues = _evenly_spaced_hues(ncolors, hue_start, cyclic)
 
         saturation *= 99
         value *= 99
@@ -1183,6 +1199,10 @@ _colormaps = dict(
     diverging=Diverging(),
     RdYeBuCy=RedYellowBlueCyan(),
     HiLo=_HiLo(),
+    # Cyclic presets (no discountinuity at wraparound)
+    # 'phase' uses many control points since it's meant to be used with
+    # complex visuals and the linear interpolation is in RGB.
+    phase=HSLuv(ncolors=36, cyclic=True),
 )
 
 
