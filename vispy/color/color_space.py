@@ -37,8 +37,10 @@ def _hex_to_rgba(hexs):
 def _rgb_to_hex(rgbs):
     """Convert rgb to hex triplet"""
     rgbs, n_dim = _check_color_dim(rgbs)
-    return np.array(['#%02x%02x%02x' % tuple(np.round(255*np.clip(rgb[:3], 0, 1)).astype(np.uint8))
-                     for rgb in rgbs], '|U7')
+    # round the whole array at once, which is faster than one row at a time
+    rgbs = np.round(255 * np.clip(rgbs[:, :3], 0, 1)).astype(np.uint8)
+    return np.array(['#%02x%02x%02x' % tuple(rgb) for rgb in rgbs.tolist()],
+                    '|U7')
 
 
 ###############################################################################
