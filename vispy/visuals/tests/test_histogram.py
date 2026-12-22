@@ -21,4 +21,14 @@ def test_histogram():
         assert_image_approved(c.render(), "visuals/histogram.png")
 
 
+def test_histogram_orientation():
+    """Check that orientation selects the bin axis."""
+    data = [11, 11, 11, 13]
+    bins = [10, 12, 14]
+    for orientation, bin_axis in [('h', 0), ('v', 1)]:
+        hist = Histogram(data, bins=bins, orientation=orientation)
+        assert hist.bounds(bin_axis) == (10, 14)
+        assert hist.bounds(1 - bin_axis) == (0, 3)
+
+
 run_tests_if_main()
