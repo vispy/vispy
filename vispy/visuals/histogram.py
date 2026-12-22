@@ -21,7 +21,9 @@ class HistogramVisual(MeshVisual):
     color : instance of Color
         Color of the histogram.
     orientation : {'h', 'v'}
-        Orientation of the histogram.
+        Orientation of the bin axis. With ``'h'`` (default), bins run along
+        the x-axis and bars extend vertically. With ``'v'``, bins run along
+        the y-axis and bars extend horizontally.
     """
 
     def __init__(self, data, bins=10, color='w', orientation='h'):
