@@ -54,4 +54,20 @@ def test_surface_plot(x1dim:bool, y1dim:bool, use_vertex_colors:bool):
         assert_image_reasonable(c.render())
 
 
+def test_surface_plot_updates_data_without_rebuilding_shader():
+    z = np.zeros((2, 3))
+    colors = np.ones((*z.shape, 3))
+    surface = SurfacePlot(z=z)
+    surface.set_data(colors=colors)
+    surface._prepare_draw(surface)
+
+    events = []
+    surface.view_program.changed.connect(events.append)
+    surface.set_data(z=z + 1, colors=colors / 2)
+    surface._prepare_draw(surface)
+
+    assert any(event.value_changed for event in events)
+    assert not any(event.code_changed for event in events)
+
+
 run_tests_if_main()
