@@ -11,6 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from .filters import ShadingFilter
 from .visual import Visual
 from .shaders import Function, FunctionChain
 from ..gloo import VertexBuffer
@@ -97,6 +98,8 @@ class MeshVisual(Visual):
         'fragment': _FRAGMENT_SHADER,
     }
 
+    _shading_filter_class = ShadingFilter
+
     def __init__(self, vertices=None, faces=None, vertex_colors=None,
                  face_colors=None, color=(0.5, 0.5, 1, 1), vertex_values=None,
                  meshdata=None, shading=None, mode='triangles', **kwargs):
@@ -147,8 +150,7 @@ class MeshVisual(Visual):
             # Delay creation of filter until necessary.
             return
         if self.shading_filter is None:
-            from vispy.visuals.filters import ShadingFilter
-            self.shading_filter = ShadingFilter(shading=shading)
+            self.shading_filter = self._shading_filter_class(shading=shading)
             self.attach(self.shading_filter)
         else:
             self.shading_filter.shading = shading
