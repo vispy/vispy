@@ -1,5 +1,8 @@
 import numpy as np
+import pytest
 from vispy import scene, use
+from vispy.geometry import create_sphere
+from vispy.visuals.filters import InstancedShadingFilter
 
 from vispy.testing import (TestingCanvas, requires_application,
                            run_tests_if_main, requires_pyopengl)
@@ -102,6 +105,58 @@ def test_compute_bounds_with_rotation():
         assert bx == (0.0, 5.0)
         assert by == (0.0, 6.0)
         assert bz == (0.0, 0.0)
+
+
+# 90-degree rotation around Z: x -> y, y -> -x
+ROT90Z = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]], dtype=np.float32)
+
+
+def _render_shaded(mesh, new_transforms=None):
+    with TestingCanvas(size=(80, 80), bgcolor='black') as c:
+        use(gl='gl+')
+        v = c.central_widget.add_view(border_width=0)
+        v.camera = scene.cameras.TurntableCamera(fov=0, elevation=40, azimuth=30, scale_factor=3)
+        v.add(mesh)
+        mesh.shading_filter.light_dir = (0, 1, -1)
+        render = c.render()
+        if new_transforms is not None:
+            mesh.instance_transforms = new_transforms
+            render = c.render()
+    return render
+
+
+def _rotated_sphere_render(shading):
+    sphere = create_sphere(20, 20)
+    mesh = scene.visuals.Mesh(
+        vertices=sphere.get_vertices() @ ROT90Z.T, faces=sphere.get_faces(), color='white', shading=shading
+    )
+    return _render_shaded(mesh)
+
+
+@requires_pyopengl()
+@requires_application()
+@pytest.mark.parametrize('shading', ['flat', 'smooth'])
+def test_shading_with_rotation(shading):
+    """The light is the same for all instances, whatever their transform."""
+    expected = _rotated_sphere_render(shading)
+    mesh = scene.visuals.InstancedMesh(
+        meshdata=create_sphere(20, 20), color='white', shading=shading,
+        instance_positions=[[0, 0, 0]], instance_transforms=[ROT90Z],
+    )
+    assert isinstance(mesh.shading_filter, InstancedShadingFilter)
+    np.testing.assert_allclose(_render_shaded(mesh), expected, atol=2)
+
+
+@requires_pyopengl()
+@requires_application()
+def test_shading_follows_updated_transforms():
+    expected = _rotated_sphere_render('smooth')
+    mesh = scene.visuals.InstancedMesh(
+        meshdata=create_sphere(20, 20), color='white', shading='smooth',
+        instance_positions=[[0, 0, 0]], instance_transforms=[np.eye(3)],
+    )
+    render = _render_shaded(mesh, new_transforms=[ROT90Z])
+    np.testing.assert_allclose(render, expected, atol=2)
 
 
 run_tests_if_main()

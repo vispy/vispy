@@ -598,11 +598,17 @@ class InstancedShadingFilter(ShadingFilter):
         'fragment': ShadingFilter._shaders['fragment'],
     }
 
-    def _attach(self, visual):
-        super()._attach(visual)
-        self.vshader['instance_transform_x'] = visual._instance_transforms_vbos[0]
-        self.vshader['instance_transform_y'] = visual._instance_transforms_vbos[1]
-        self.vshader['instance_transform_z'] = visual._instance_transforms_vbos[2]
+    def _update_data(self):
+        if not self._attached:
+            return
+
+        # the buffers are replaced when the instance transforms are set
+        transforms_vbos = self._visual._instance_transforms_vbos
+        self.vshader['instance_transform_x'] = transforms_vbos[0]
+        self.vshader['instance_transform_y'] = transforms_vbos[1]
+        self.vshader['instance_transform_z'] = transforms_vbos[2]
+
+        super()._update_data()
 
 
 wireframe_vertex_template = """
