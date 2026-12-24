@@ -578,13 +578,13 @@ class CubeHelixColormap(Colormap):
         rot : scalar, optional
             The number of rotations through the rainbow. Can be positive
             or negative, indicating direction of rainbow. Negative values
-            correspond to Blue->Red direction. Defaults to -1.5
+            correspond to Blue->Red direction. Defaults to 1
         gamma : scalar, optional
             The gamma correction for intensity. Defaults to 1.0
         reverse : boolean, optional
             Set to True to reverse the color map. Will go from black to
             white. Good for density plots where shade~density. Defaults to
-            False
+            True
         nlev : scalar, optional
             Defines the number of discrete levels to render colors at.
             Defaults to 32.
