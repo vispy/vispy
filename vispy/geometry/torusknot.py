@@ -16,10 +16,10 @@ class TorusKnot(object):
     ----------
     p : int
         The number of times the knot winds around the outside of the
-        torus. Defaults to 2.
+        torus. Defaults to 3.
     q : int
         The number of times the knot passes through the hole in the
-        centre of the torus. Defaults to 3.
+        centre of the torus. Defaults to 2.
     num_points : int
         The number of points in the returned piecewise linear
         curve. If there are multiple curves (i.e. a torus link), this
