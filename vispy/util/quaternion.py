@@ -222,6 +222,11 @@ class Quaternion(object):
             angle += np.pi*2
         angle2 = angle/2.0
         sinang2 = np.sin(angle2)
+        # Use a unit axis, otherwise normalizing the quaternion changes the
+        # angle
+        scale = math.hypot(ax, ay, az)
+        if scale:
+            sinang2 /= scale
         return Quaternion(np.cos(angle2), ax*sinang2, ay*sinang2, az*sinang2)
 
     @classmethod

@@ -79,6 +79,21 @@ def test_quaternion_axis_angle_extreme_vector_magnitudes():
         assert_allclose(q.get_axis_angle()[1:], (0, 1, 0))
 
 
+def test_quaternion_from_axis_angle_non_unit_axis():
+    """Test that the length of the axis does not change the rotation."""
+    angle = 0.7
+    expected = _components(Quaternion.create_from_axis_angle(
+        angle, 1 / 3, 2 / 3, 2 / 3))
+    for scale in (0.1, 3, 30):
+        q = Quaternion.create_from_axis_angle(angle, scale / 3, 2 * scale / 3,
+                                              2 * scale / 3)
+        assert_allclose(_components(q), expected)
+        assert_allclose(q.get_axis_angle(), (angle, 1 / 3, 2 / 3, 2 / 3))
+
+    q = Quaternion.create_from_axis_angle(90, 0, 0, 2, degrees=True)
+    assert_allclose(q.rotate_point((1, 0, 0)), (0, 1, 0), atol=1e-15)
+
+
 def test_quaternion_log_extreme_vector_magnitudes():
     """Test tiny and large vectors without intermediate scale overflow."""
     for value in (1e-320, 1e-200, 1e200):
