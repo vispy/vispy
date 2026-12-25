@@ -185,6 +185,8 @@ class ColorArray(object):
                                            plural, nice_str))
 
     def __eq__(self, other):
+        if not isinstance(other, ColorArray):
+            return NotImplemented
         return np.array_equal(self._rgba, other._rgba)
 
     ###########################################################################
