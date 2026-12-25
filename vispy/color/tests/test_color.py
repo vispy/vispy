@@ -413,3 +413,14 @@ def test_colormap_high_low_color():
 
 
 run_tests_if_main()
+
+
+def test_color_eq_other_types():
+    """Comparing a color with something else must not raise."""
+    for color in (Color('red'), ColorArray(['red', 'blue'])):
+        assert color != None  # noqa: E711
+        assert not color == None  # noqa: E711
+        assert color != 'red'
+        assert color not in [None, 'red', (1, 0, 0, 1)]
+    assert Color('red') == ColorArray('red')
+    assert Color('red') != Color('blue')
