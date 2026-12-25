@@ -187,6 +187,7 @@ class Base3DRotationCamera(PerspectiveCamera):
         super(Base3DRotationCamera, self).__init__(fov=fov, **kwargs)
         self._actual_distance = 0.0
         self._event_value = None
+        self._event_modifiers = None
 
     @property
     def distance(self):
@@ -220,6 +221,7 @@ class Base3DRotationCamera(PerspectiveCamera):
 
         if event.type == 'mouse_release':
             self._event_value = None  # Reset
+            self._event_modifiers = None
         elif event.type == 'mouse_press':
             event.handled = True
         elif event.type == 'mouse_move':
@@ -228,7 +230,11 @@ class Base3DRotationCamera(PerspectiveCamera):
             if 1 in event.buttons and 2 in event.buttons:
                 return
 
-            modifiers = event.mouse_event.modifiers
+            # A drag keeps the modifiers of its first move. Another action in the
+            # same drag could not use the start value of this one.
+            if self._event_modifiers is None:
+                self._event_modifiers = event.mouse_event.modifiers
+            modifiers = self._event_modifiers
             p1 = event.mouse_event.press_event.pos
             p2 = event.mouse_event.pos
             d = p2 - p1
