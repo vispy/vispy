@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import pytest
 
-from vispy import scene, io
+from vispy import scene, io, keys
 from vispy.testing import (requires_application, TestingCanvas,
                            run_tests_if_main)
 from vispy.testing.image_tester import assert_image_approved
@@ -117,6 +117,35 @@ def test_turntable_gesture_zoom():
         )
 
         assert view.camera.scale_factor == 2 * initial_scale_factor
+
+
+def _drag(canvas, button, modifiers_of_moves):
+    """Press a button, move the mouse, and release the button."""
+    last = press = canvas.events.mouse_press(
+        pos=(100, 100), button=button, modifiers=modifiers_of_moves[0])
+    for i, modifiers in enumerate(modifiers_of_moves, start=1):
+        last = canvas.events.mouse_move(
+            pos=(100 + 10 * i, 100 + 10 * i), button=button, buttons=[button],
+            modifiers=modifiers, press_event=press, last_event=last)
+    canvas.events.mouse_release(
+        pos=last.pos, button=button, modifiers=modifiers,
+        press_event=press, last_event=last)
+
+
+@requires_application()
+@pytest.mark.parametrize("camera", ["turntable", "arcball"])
+@pytest.mark.parametrize("button", [1, 2])
+@pytest.mark.parametrize("first, second", [((), (keys.SHIFT,)), ((keys.SHIFT,), ())])
+def test_modifier_change_during_drag(camera, button, first, second):
+    """A modifier key pressed or released during a drag is ignored."""
+    states = []
+    for modifiers_of_moves in ([first, second, first, second], [first] * 4):
+        with TestingCanvas(size=(200, 200)) as canvas:
+            view = canvas.central_widget.add_view()
+            view.camera = cam = scene.cameras.make_camera(camera, fov=45, distance=10)
+            _drag(canvas, button, modifiers_of_moves)
+            states.append(np.append(cam.transform.matrix, [cam.fov, cam.scale_factor]))
+    np.testing.assert_allclose(*states)
 
 
 run_tests_if_main()
