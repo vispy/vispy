@@ -39,14 +39,16 @@ from .context import get_current_canvas
 from .preprocessor import preprocess
 
 # ------------------------------------------------------------ Constants ---
+_DECLARATOR = (r"\w+\s*"  # name
+               r"(\[\d+\])?"  # size (optional)
+               r"(\s*\=\s*[0-9.]+)?")  # default value (optional)
+REGEX_NAME = re.compile(r"\s*(?P<name>\w+)\s*(\[(?P<size>\d+)\])?")
 REGEX_VAR = {}
 for kind in ('uniform', 'attribute', 'varying', 'const', 'in', 'out'):
     REGEX_VAR[kind] = re.compile(fr"\s*{kind}\s+"  # kind of variable
                                  r"((highp|mediump|lowp)\s+)?"  # Precision (optional)
                                  r"(?P<type>\w+)\s+"  # type
-                                 r"(?P<name>\w+)\s*"  # name
-                                 r"(\[(?P<size>\d+)\])?"  # size (optional)
-                                 r"(\s*\=\s*[0-9.]+)?"  # default value (optional)
+                                 fr"(?P<names>{_DECLARATOR}(\s*,\s*{_DECLARATOR})*)"  # one or more names
                                  r"\s*;",  # end
                                  flags=re.MULTILINE)
     
@@ -262,16 +264,18 @@ class Program(GLObject):
 
             for m in re.finditer(reg, code):
                 gtype = m.group('type')
-                size = int(m.group('size')) if m.group('size') else -1
-                this_kind = kind
-                if size >= 1:
-                    # uniform arrays get added both as individuals and full
-                    for i in range(size):
-                        name = '%s[%d]' % (m.group('name'), i)
-                        self._code_variables[name] = kind, gtype, name, -1
-                    this_kind = 'uniform_array'
-                name = m.group('name')
-                self._code_variables[name] = this_kind, gtype, name, size
+                for declarator in m.group('names').split(','):
+                    d = REGEX_NAME.match(declarator)
+                    size = int(d.group('size')) if d.group('size') else -1
+                    this_kind = kind
+                    if size >= 1:
+                        # uniform arrays get added both as individuals and full
+                        for i in range(size):
+                            name = '%s[%d]' % (d.group('name'), i)
+                            self._code_variables[name] = kind, gtype, name, -1
+                        this_kind = 'uniform_array'
+                    name = d.group('name')
+                    self._code_variables[name] = this_kind, gtype, name, size
 
         # Now that our code variables are up-to date, we can process
         # the variables that were set but yet unknown.
