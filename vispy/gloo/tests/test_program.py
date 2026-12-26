@@ -262,6 +262,26 @@ class ProgramTest(unittest.TestCase):
         assert ('attribute', 'bool', 'A') in program.variables
         assert ('varying', 'float', 'B') in program.variables
 
+    def test_comma_separated_declarations(self):
+        program = Program("""
+            uniform mat4 model, view , projection;
+            uniform highp vec2 a[2],
+                               b;
+            const float c = 1.0, d = 2.5;
+            """, "foo")
+
+        for name in ('model', 'view', 'projection'):
+            assert ('uniform', 'mat4', name) in program.variables
+        assert ('uniform_array', 'vec2', 'a') in program.variables
+        assert ('uniform', 'vec2', 'a[1]') in program.variables
+        assert ('uniform', 'vec2', 'b') in program.variables
+        assert ('const', 'float', 'c') in program.variables
+        assert ('const', 'float', 'd') in program.variables
+        assert len(program.variables) == 9
+
+        program['view'] = np.eye(4)
+        assert 'view' in program._user_variables
+
     def test_draw(self):
         # Init
         program = Program("attribute float A;", "uniform float foo")
