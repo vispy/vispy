@@ -49,9 +49,8 @@ def isosurface(data, level):
     # Generate table of edges that have been cut
     cut_edges = np.zeros([x+1 for x in index.shape]+[3], dtype=np.uint32)
     edges = edge_table[index]
-    for i, shift in enumerate(edge_shifts[:12]):        
-        slices = [slice(shift[j], cut_edges.shape[j]+(shift[j]-1)) 
-                  for j in range(3)]
+    for i, shift in enumerate(edge_shifts[:12].tolist()):
+        slices = [slice(shift[j], shift[j] + index.shape[j]) for j in range(3)]
         cut_edges[slices[0], slices[1], slices[2], shift[3]] += edges & 2**i
 
     # for each cut edge, interpolate to see where exactly the edge is cut and 
@@ -74,7 +73,7 @@ def isosurface(data, level):
                          data.itemsize)[np.newaxis, :]).sum(axis=1)
         v1 = dataFlat[vi_flat]
         v2 = dataFlat[vi_flat + data.strides[i]//data.itemsize]
-        vertexes[vim, i] += (level-v1) / (v2-v1)
+        vertexes[vim, i] += _edge_fraction(v1, v2, level)
 
     # compute the set of vertex indexes for each face. 
 
@@ -133,6 +132,22 @@ def isosurface(data, level):
         ptr += nv
 
     return vertexes, faces
+
+
+def _edge_fraction(v1, v2, level):
+    """Interpolate along cut edges without converting the entire volume."""
+    if v1.dtype.kind in 'iu' and v1.itemsize == 8 and isinstance(level, (int, np.integer)):
+        # Adjacent 64-bit samples can coincide as floats. Compute the two
+        # nonnegative distances exactly before division, even across zero.
+        lo = np.minimum(v1, v2).astype(np.uint64, copy=False)
+        hi = np.maximum(v1, v2).astype(np.uint64, copy=False)
+        t = (np.asarray(level).astype(np.uint64) - lo) / (hi - lo)
+        return np.where(v1 < v2, t, 1 - t)
+
+    dtype = np.result_type(v1.dtype, np.float32)
+    v1 = v1.astype(dtype, copy=False)
+    v2 = v2.astype(dtype, copy=False)
+    return (level - v1) / (v2 - v1)
 
 
 def _get_data_cache():
