@@ -6,10 +6,13 @@
 
 """Tests for AxisVisual"""
 
+import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
+import pytest
 
 from vispy import scene
 from vispy.scene import visuals
+from vispy.visuals.axis import _get_tick_labels, _get_ticks_talbot
 from vispy.testing import (requires_application, TestingCanvas,
                            run_tests_if_main)
 
@@ -116,5 +119,27 @@ def test_tick_position():
     # Positions should be mirrored
     assert_allclose(x_ticks_positions[:3], (1, 0.2, -0.6))
     assert_allclose(x_ticks_positions[3:], (0.84, 0.68, 0.52, 0.36, 0.04, -0.12, -0.28, -0.44, -0.76, -0.92))
+
+
+@pytest.mark.parametrize("domain", [
+    (1000000, 1000010),
+    (1735000000, 1735003600),
+    (-100001.5, -100000.5),
+    (5, 5.00001),
+])
+def test_tick_labels_match_ticks(domain):
+    ticks = _get_ticks_talbot(domain[0], domain[1], 5, 2)
+    step = ticks[1] - ticks[0]
+    labels = _get_tick_labels(ticks, step)
+    assert_allclose(np.array(labels, dtype=float), ticks, rtol=0, atol=step / 100)
+
+
+@requires_application()
+def test_text_large_domain():
+    with TestingCanvas() as c:
+        axis = visuals.Axis(pos=[[-1.0, 0], [1.0, 0]], domain=(1000000, 1000010), parent=c.scene)
+        c.draw_visual(axis)
+        assert len(set(axis._text.text)) == len(axis._text.text)
+
 
 run_tests_if_main()
