@@ -157,7 +157,8 @@ class Quaternion(object):
         # Prepare 
         p = Quaternion(0, p[0], p[1], p[2], False)  # Do not normalize!
         q1 = self.normalize()
-        q2 = self.inverse()
+        # The inverse of the normalized quaternion is its conjugate.
+        q2 = q1.conjugate()
         # Apply rotation
         r = (q1*p)*q2
         # Make point and return        
