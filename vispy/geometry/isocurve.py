@@ -30,6 +30,10 @@ def isocurve(data, level, connected=False, extend_to_edge=False):
     """    
     # This function is SLOW; plenty of room for optimization here.
 
+    if data.dtype.kind in "bui":
+        # differences between neighbours would wrap around in integer types
+        data = data.astype(float)
+
     if extend_to_edge:
         d2 = np.empty((data.shape[0]+2, data.shape[1]+2), dtype=data.dtype)
         d2[1:-1, 1:-1] = data
