@@ -394,8 +394,8 @@ class Ticker(object):
 
             major = _get_ticks_talbot(domain[0], domain[1], n_inches, 2)
 
-            labels = ['%g' % x for x in major]
             majstep = major[1] - major[0]
+            labels = _get_tick_labels(major, majstep)
             minor = []
             minstep = majstep / (minor_num + 1)
             minstart = 0 if self.axis._stop_at_major[0] else -1
@@ -424,6 +424,17 @@ class Ticker(object):
         elif self.axis.scale_type == 'power':
             return NotImplementedError
         return major_frac, minor_frac, labels
+
+
+def _get_tick_labels(ticks, step):
+    """Format ticks with enough digits to tell neighboring ticks apart."""
+    digits = 6  # default precision of %g
+    if step > 0:
+        # digits from the leading digit of the largest tick down to the leading
+        # digit of the step, plus one because the step can be a multiple of 2.5
+        magnitude = np.floor(np.log10([np.abs(ticks).max(), step]))
+        digits = int(np.clip(magnitude[0] - magnitude[1] + 2, 6, 15))
+    return ['%.*g' % (digits, x) for x in ticks]
 
 
 # #############################################################################
