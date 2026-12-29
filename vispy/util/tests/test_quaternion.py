@@ -3,6 +3,7 @@
 # Distributed under the (new) BSD License. See LICENSE.txt for more info.
 
 import numpy as np
+import pytest
 from numpy.testing import assert_allclose
 
 from vispy.testing import assert_raises, run_tests_if_main
@@ -11,6 +12,24 @@ from vispy.util.quaternion import Quaternion
 
 def _components(q):
     return q.w, q.x, q.y, q.z
+
+
+@pytest.mark.parametrize("scale", [1, 0.5, 2, -2, 1e-200, 1e200])
+def test_quaternion_rotate_point_preserves_length(scale):
+    """A quaternion's magnitude must not scale a rotated point."""
+    point = (1, 2, 3)
+    expected = (-2, 1, 3)
+    unit = Quaternion(np.sqrt(0.5), 0, 0, np.sqrt(0.5))
+    components = tuple(scale * component for component in _components(unit))
+    q = Quaternion(*components, normalize=False)
+    assert_allclose(q.rotate_point(point), expected)
+    assert_allclose(_components(q), components, atol=0)
+
+
+def test_quaternion_rotate_point_zero_quaternion():
+    """Zero does not define a rotation."""
+    q = Quaternion(0, 0, 0, 0, normalize=False)
+    assert_raises(ValueError, q.rotate_point, (1, 2, 3))
 
 
 def test_quaternion_exp():
