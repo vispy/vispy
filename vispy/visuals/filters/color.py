@@ -152,12 +152,13 @@ class ColorFilter(Filter):
 
 
 class ZColormapFilter(Filter):
-    FRAG_SHADER = """
+    VERT_SHADER = """
         void z_colormap_support() {
-            $zval = $position.z;
+            vec4 position = $itransform(gl_Position);
+            $zval = position.z / position.w;
         }
     """
-    VERT_SHADER = """
+    FRAG_SHADER = """
         void apply_z_colormap() {
             gl_FragColor = $cmap(($zval - $zrange.x) /
                                  ($zrange.y - $zrange.x));
@@ -170,7 +171,12 @@ class ZColormapFilter(Filter):
 
         if isinstance(cmap, str):
             cmap = colormap.get_colormap(cmap)
-        self.cmap = Function(cmap.glsl_map)
+        # The visual may bind its own colormap to texture2D_LUT, so use a separate variable.
+        self.cmap = Function(cmap.glsl_map.replace('uniform sampler2D texture2D_LUT;', '')
+                             .replace('texture2D_LUT', '$texture_lut'))
+        texture_lut = cmap.texture_lut()
+        if texture_lut is not None:
+            self.cmap['texture_lut'] = texture_lut
         self.fshader['cmap'] = self.cmap
         self.fshader['zrange'] = zrange
         self.vshader['zval'] = Varying('v_zval', dtype='float')
@@ -178,4 +184,4 @@ class ZColormapFilter(Filter):
 
     def _attach(self, visual):
         super(ZColormapFilter, self)._attach(visual)
-        self.vshader['position'] = visual.shared_program.vert['position']
+        self.vshader['itransform'] = visual.get_transform('render', 'visual')
